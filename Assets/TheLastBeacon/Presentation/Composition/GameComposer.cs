@@ -1,0 +1,61 @@
+using System;
+using TheLastBeacon.Application.Events;
+using TheLastBeacon.Application.Sessions;
+using TheLastBeacon.Domain.Combat;
+using TheLastBeacon.Domain.Enemy;
+using TheLastBeacon.Domain.States;
+using TheLastBeacon.Infrastructure.Input;
+using TheLastBeacon.Presentation.Combat;
+using TheLastBeacon.Presentation.Enemy;
+
+namespace TheLastBeacon.Presentation.Composition
+{
+    /// <summary>
+    /// Composition root. This is the only place that constructs concrete
+    /// services, combat actors, the enemy brain, and the playable body.
+    /// </summary>
+    public static class GameComposer
+    {
+        public const int PlayerCombatId = 1;
+        public const int EnemyCombatId = 2;
+
+        public static GameSession Compose()
+        {
+            var events = new DomainEventBus();
+            var stateMachine = new StateMachine();
+            var input = new PlayerInputAdapter();
+            return new GameSession(events, stateMachine, input);
+        }
+
+        public static PlayableWorld BuildPlayable(GameSession session)
+        {
+            if (session == null)
+            {
+                throw new ArgumentNullException(nameof(session));
+            }
+
+            var playerCombat = new CombatActor(PlayerCombatId, CombatTuning.CreateDefault());
+            var enemyCombatTuning = CombatTuning.CreateEnemy();
+            var enemyPerception = EnemyTuning.CreateDefault();
+            if (enemyPerception.AttackStaminaCost != enemyCombatTuning.LightAttack.StaminaCost)
+            {
+                throw new InvalidOperationException(
+                    "Enemy perception stamina cost does not match the enemy swing.");
+            }
+
+            var enemyCombat = new CombatActor(EnemyCombatId, enemyCombatTuning);
+            var enemyBrain = new EnemyBrain(enemyCombat, enemyPerception);
+
+            var playerMotion = new CombatMotionSettings();
+            var enemyHits = new CombatMotionSettings(0f, 0.65f, 0.9f, 1f);
+            return PlayableWorldBuilder.Build(
+                session,
+                playerCombat,
+                playerMotion,
+                enemyBrain,
+                enemyCombat,
+                enemyHits,
+                new EnemyMotionSettings());
+        }
+    }
+}

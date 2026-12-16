@@ -1,0 +1,16 @@
+{
+  "name": "TheLastBeacon.Application",
+  "rootNamespace": "TheLastBeacon.Application",
+  "references": [
+    "TheLastBeacon.Domain"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}
