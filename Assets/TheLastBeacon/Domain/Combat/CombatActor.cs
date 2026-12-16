@@ -19,6 +19,7 @@ namespace TheLastBeacon.Domain.Combat
         bool _dodgeInvulnerable;
         float _dodgeActiveDuration;
         float _latchedDamage;
+        float _stunRemaining;
 
         public CombatActor(int id, CombatTuning tuning)
         {
@@ -69,6 +70,20 @@ namespace TheLastBeacon.Domain.Combat
         {
             get { return Health.IsDead; }
         }
+
+        public bool IsStunned
+        {
+            get { return _stunRemaining > 0f; }
+        }
+
+        public float StunRemaining
+        {
+            get { return _stunRemaining; }
+        }
+
+        public int ReceivedHitCount { get; private set; }
+
+        public DamageResult LastDamage { get; private set; }
 
         /// <summary>
         /// True during a dodge active window that occurred this tick, and while
@@ -145,6 +160,7 @@ namespace TheLastBeacon.Domain.Combat
             if (IsDead)
             {
                 ClearAction();
+                _stunRemaining = 0f;
                 return;
             }
 
@@ -176,8 +192,23 @@ namespace TheLastBeacon.Domain.Combat
                 }
             }
 
+            if (_stunRemaining > 0f)
+            {
+                _stunRemaining -= deltaTime;
+                if (_stunRemaining < 0f)
+                {
+                    _stunRemaining = 0f;
+                }
+            }
+
             if (deltaTime == 0f)
             {
+                return;
+            }
+
+            if (_stunRemaining > 0f)
+            {
+                Stamina.Tick(deltaTime);
                 return;
             }
 
@@ -262,8 +293,16 @@ namespace TheLastBeacon.Domain.Combat
                 _connectHits = false;
                 _latchedDamage = 0f;
                 _dodgeInvulnerable = false;
+                _stunRemaining = 0f;
+            }
+            else if (result.HealthLost > 0f && !result.Blocked && _tuning.StunDuration > 0f)
+            {
+                Interrupt();
+                _stunRemaining = _tuning.StunDuration;
             }
 
+            LastDamage = result;
+            ReceivedHitCount += 1;
             return result;
         }
 

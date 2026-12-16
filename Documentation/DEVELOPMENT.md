@@ -52,9 +52,21 @@ Do not add a service locator, a static mutable game instance, or a `DontDestroyO
 
 ## Playing
 
-Press Play in any open scene. If that scene has no `GameBootstrap`, one is created and it builds the arena: a 30 m floor, four Not Walkable blocks (`CameraObstacle`, `ArenaPillar`, `ArenaCrate`, `ArenaBarrier`), a runtime NavMesh, the player, the enemy, the camera, a directional light, and a top-left health and stamina readout. The cursor locks. WASD moves relative to the camera, Shift sprints, Space jumps, and the mouse orbits. Left mouse is a light attack, right mouse is a heavy attack, Alt dodges, and Q blocks while it is held. The enemy starts 4.5 m ahead, chases, and swings when it is within 1.65 m. Hitting it turns it yellow while it is stunned, and grey when it dies. The readout follows the player `CombatActor`. Running past 10 m drops the chase. `CameraObstacle` sits behind the spawn point so the camera starts pulled in by collision.
+Press Play in any open scene. If that scene has no `GameBootstrap`, one is created and it builds the arena: a 30 m floor, four Not Walkable blocks (`CameraObstacle`, `ArenaPillar`, `ArenaCrate`, `ArenaBarrier`), a runtime NavMesh, the player, the enemy, the camera, a directional light, and a top-left health and stamina readout. The cursor locks. WASD moves relative to the camera, Shift sprints, Space jumps, and the mouse orbits. The middle mouse button locks the nearest visible enemy inside the lock cone, and pressing it again clears the lock. While locked, the camera turns toward that enemy no faster than the rig's lock rates, WASD is relative to the enemy, and a large horizontal mouse move switches to the next enemy on that side. Left mouse is a light attack, right mouse is a heavy attack, Alt dodges in the stick direction (forward when the stick is idle), and Q blocks while it is held. A hit that is not blocked stuns the player for 0.35 s. The enemy starts 4.5 m ahead, chases, holds a telegraph, then uses a light swing up close or a heavy swing farther out. It does not swing again until recovery and the attack cooldown finish. Hitting it turns it yellow while it is stunned, and grey when it dies. Losing the player sends it back to its spawn. The readout follows the player `CombatActor`. Running past 10 m drops the chase. `CameraObstacle` sits behind the spawn point so the camera starts pulled in by collision.
 
-There is nothing to assign in the Inspector. The runtime builder sets the CharacterController, the follow target, the obstacle filter, the sensitivities, both combat actors, the enemy brain, the agent, the hurtboxes, and the vitals images and labels.
+There is nothing to assign in the Inspector. The runtime builder sets the CharacterController, the follow target, the obstacle filter, the sensitivities, both combat actors, the enemy brain, the agent, the hurtboxes, the lock-on controller, and the vitals images and labels.
+
+## Animation clips
+
+No attack, dodge, or hit clips are in the repository. The bodies are capsules. `CombatAnimationDriver` writes parameters only when an `Animator` with a controller is on the body. Without one, hits still use the combat active window.
+
+To connect clips later:
+
+1. Create an Animator Controller with parameters `Speed` (float), `IsGrounded`, `IsBlocking`, `IsDodging`, `IsLockedOn`, `IsDead` (bool), `AttackType` (int: 0 none, 1 light, 2 heavy), and `HitReaction` (trigger).
+2. Add states Idle, Walk, Run, Light Attack, Heavy Attack, Dodge Roll, Block, Hit Reaction, and Death. Drive them from those parameters. `Speed` is planar metres per second.
+3. On the light and heavy clips, add animation events `OnAttackWindowOpened` and `OnAttackWindowClosed` on the `AttackWindowRelay` that is already on the player and the enemy.
+4. Call `AttackWindow.UseAnimatorEvents()` from the composition root once those events exist. Until then the relay ignores events that arrive outside the active phase, and `MeleeHitQuery` does not wait for them.
+5. A repeated open event for the same swing id does nothing. Disabling the relay or changing swing closes the window and does not allow that id to open again.
 
 ## Saving Prototype_Arena
 

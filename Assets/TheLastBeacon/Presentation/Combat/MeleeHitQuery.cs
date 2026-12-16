@@ -12,6 +12,7 @@ namespace TheLastBeacon.Presentation.Combat
     {
         readonly Collider[] _hits = new Collider[32];
         CombatActor _attacker;
+        AttackWindow _gate;
         float _radius;
         float _forward;
         float _height;
@@ -36,6 +37,15 @@ namespace TheLastBeacon.Presentation.Combat
             _ready = true;
         }
 
+        /// <summary>
+        /// Optional. While the gate requires animator events, a swing deals damage
+        /// only after <see cref="AttackWindowRelay"/> opens that swing id.
+        /// </summary>
+        public void SetGate(AttackWindow gate)
+        {
+            _gate = gate;
+        }
+
         public void Resolve()
         {
             if (!_ready)
@@ -44,6 +54,13 @@ namespace TheLastBeacon.Presentation.Combat
             }
 
             if (!_attacker.CanConnectHits)
+            {
+                return;
+            }
+
+            if (_gate != null
+                && _gate.RequiresAnimatorEvents
+                && !_gate.IsOpenFor(_attacker.SwingId))
             {
                 return;
             }

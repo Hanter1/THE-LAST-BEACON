@@ -17,7 +17,8 @@ namespace TheLastBeacon.Domain.Combat
             float maximumHealth,
             float maximumStamina,
             float staminaRegenPerSecond,
-            float staminaRegenDelay)
+            float staminaRegenDelay,
+            float stunDuration = 0f)
         {
             if (lightAttack == null)
             {
@@ -45,6 +46,7 @@ namespace TheLastBeacon.Domain.Combat
             CombatNumbers.RequirePositive(maximumStamina, nameof(maximumStamina));
             CombatNumbers.RequireNonNegative(staminaRegenPerSecond, nameof(staminaRegenPerSecond));
             CombatNumbers.RequireNonNegative(staminaRegenDelay, nameof(staminaRegenDelay));
+            CombatNumbers.RequireNonNegative(stunDuration, nameof(stunDuration));
 
             LightAttack = lightAttack;
             HeavyAttack = heavyAttack;
@@ -56,6 +58,7 @@ namespace TheLastBeacon.Domain.Combat
             MaximumStamina = maximumStamina;
             StaminaRegenPerSecond = staminaRegenPerSecond;
             StaminaRegenDelay = staminaRegenDelay;
+            StunDuration = stunDuration;
         }
 
         public ActionProfile LightAttack { get; }
@@ -79,18 +82,25 @@ namespace TheLastBeacon.Domain.Combat
         public float StaminaRegenDelay { get; }
 
         /// <summary>
-        /// The test enemy's swing is the light profile. Heavy matches it so a
-        /// second attack button is not a different move. Dodge and block are unused.
+        /// How long a lost health point that was not blocked locks the actor.
+        /// Zero keeps the previous behaviour: the swing is not interrupted.
+        /// </summary>
+        public float StunDuration { get; }
+
+        /// <summary>
+        /// The test enemy's light swing is the close attack. Heavy is the slower
+        /// swing used past the light commit range. Dodge and block are unused.
         /// </summary>
         public static CombatTuning CreateEnemy()
         {
-            var attack = new ActionProfile(0.40f, 0.22f, 0.48f, 12f, 8f, false);
+            var light = new ActionProfile(0.40f, 0.22f, 0.48f, 12f, 8f, false);
+            var heavy = new ActionProfile(0.55f, 0.28f, 0.62f, 18f, 14f, false);
             return new CombatTuning(
-                attack,
-                attack,
+                light,
+                heavy,
                 new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
                 new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
-                0.35f,
+                0.45f,
                 0.35f,
                 50f,
                 100f,
@@ -110,7 +120,8 @@ namespace TheLastBeacon.Domain.Combat
                 100f,
                 100f,
                 25f,
-                0.70f);
+                0.70f,
+                0.35f);
         }
     }
 }

@@ -19,8 +19,12 @@ namespace TheLastBeacon.Presentation.Enemy
         Transform _target;
         NavMeshAgent _agent;
         MeleeHitQuery _hits;
+        CombatAnimationDriver _animation;
+        CombatFeedback _feedback;
         Renderer _renderer;
         MaterialPropertyBlock _block;
+        Vector3 _anchor;
+        float _anchorRadius;
         bool _ready;
 
         public EnemyBrain Brain
@@ -35,7 +39,8 @@ namespace TheLastBeacon.Presentation.Enemy
             Transform target,
             NavMeshAgent agent,
             MeleeHitQuery hits,
-            Renderer renderer)
+            Renderer renderer,
+            float anchorRadius)
         {
             if (brain == null)
             {
@@ -72,6 +77,11 @@ namespace TheLastBeacon.Presentation.Enemy
                 throw new ArgumentNullException(nameof(renderer));
             }
 
+            if (float.IsNaN(anchorRadius) || anchorRadius <= 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(anchorRadius), anchorRadius, "Anchor radius must be positive.");
+            }
+
             _brain = brain;
             _self = self;
             _player = player;
@@ -80,6 +90,10 @@ namespace TheLastBeacon.Presentation.Enemy
             _hits = hits;
             _renderer = renderer;
             _block = new MaterialPropertyBlock();
+            _anchor = transform.position;
+            _anchorRadius = anchorRadius;
+            _animation = GetComponent<CombatAnimationDriver>();
+            _feedback = GetComponent<CombatFeedback>();
             _ready = true;
         }
 
@@ -100,10 +114,14 @@ namespace TheLastBeacon.Presentation.Enemy
                 distance = offset.magnitude;
             }
 
-            _brain.Tick(deltaTime, new EnemySense(living, distance));
+            Vector3 home = _anchor - transform.position;
+            home.y = 0f;
+            bool atAnchor = home.magnitude <= _anchorRadius;
+            _brain.Tick(deltaTime, new EnemySense(living, distance, atAnchor));
             bool chase = _brain.WantsChase && living;
-            _agent.updateRotation = chase;
-            if (!chase && living && _brain.Mode != EnemyMode.Dead)
+            bool returning = _brain.WantsReturn;
+            _agent.updateRotation = chase || returning;
+            if (!chase && !returning && living && _brain.Mode != EnemyMode.Dead)
             {
                 Vector3 flat = _target.position - transform.position;
                 flat.y = 0f;
@@ -118,10 +136,25 @@ namespace TheLastBeacon.Presentation.Enemy
             }
 
             _hits.Resolve();
-            _agent.isStopped = !chase;
+            if (_animation != null)
+            {
+                float speed = _agent.velocity.magnitude;
+                _animation.Present(speed, true, false);
+            }
+
+            if (_feedback != null)
+            {
+                _feedback.Tick(false);
+            }
+
+            _agent.isStopped = !chase && !returning;
             if (chase)
             {
                 _agent.SetDestination(_target.position);
+            }
+            else if (returning)
+            {
+                _agent.SetDestination(_anchor);
             }
 
             UrpTint.Apply(_renderer, _block, BodyColor());
@@ -139,9 +172,17 @@ namespace TheLastBeacon.Presentation.Enemy
             {
                 color = new Color(0.75f, 0.16f, 0.12f);
             }
+            else if (_brain.Mode == EnemyMode.Telegraph)
+            {
+                color = new Color(0.95f, 0.75f, 0.2f);
+            }
             else if (_brain.Mode == EnemyMode.Attack)
             {
                 color = new Color(0.95f, 0.55f, 0.28f);
+            }
+            else if (_brain.Mode == EnemyMode.Patrol)
+            {
+                color = new Color(0.45f, 0.22f, 0.18f);
             }
             else if (_brain.Mode == EnemyMode.Recovery)
             {

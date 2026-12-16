@@ -12,13 +12,21 @@ namespace TheLastBeacon.Domain.Enemy
             float loseRange,
             float attackRange,
             float stunDuration,
-            float attackStaminaCost)
+            float attackStaminaCost,
+            float telegraphDuration = 0.30f,
+            float heavyCommitRange = 1.20f,
+            float heavyStaminaCost = 14f,
+            float anchorRadius = 0.8f)
         {
             CombatNumbers.RequirePositive(detectRange, nameof(detectRange));
             CombatNumbers.RequireNonNegative(loseRange, nameof(loseRange));
             CombatNumbers.RequirePositive(attackRange, nameof(attackRange));
             CombatNumbers.RequireNonNegative(stunDuration, nameof(stunDuration));
             CombatNumbers.RequireNonNegative(attackStaminaCost, nameof(attackStaminaCost));
+            CombatNumbers.RequireNonNegative(telegraphDuration, nameof(telegraphDuration));
+            CombatNumbers.RequirePositive(heavyCommitRange, nameof(heavyCommitRange));
+            CombatNumbers.RequireNonNegative(heavyStaminaCost, nameof(heavyStaminaCost));
+            CombatNumbers.RequirePositive(anchorRadius, nameof(anchorRadius));
             if (loseRange < detectRange)
             {
                 throw new System.ArgumentOutOfRangeException(
@@ -35,11 +43,23 @@ namespace TheLastBeacon.Domain.Enemy
                     "Attack range must sit inside the detect range so the enemy can chase.");
             }
 
+            if (heavyCommitRange >= attackRange)
+            {
+                throw new System.ArgumentOutOfRangeException(
+                    nameof(heavyCommitRange),
+                    heavyCommitRange,
+                    "The heavy swing starts inside the attack range, past the light commit.");
+            }
+
             DetectRange = detectRange;
             LoseRange = loseRange;
             AttackRange = attackRange;
             StunDuration = stunDuration;
             AttackStaminaCost = attackStaminaCost;
+            TelegraphDuration = telegraphDuration;
+            HeavyCommitRange = heavyCommitRange;
+            HeavyStaminaCost = heavyStaminaCost;
+            AnchorRadius = anchorRadius;
         }
 
         public float DetectRange { get; }
@@ -51,6 +71,14 @@ namespace TheLastBeacon.Domain.Enemy
         public float StunDuration { get; }
 
         public float AttackStaminaCost { get; }
+
+        public float TelegraphDuration { get; }
+
+        public float HeavyCommitRange { get; }
+
+        public float HeavyStaminaCost { get; }
+
+        public float AnchorRadius { get; }
 
         public static EnemyTuning CreateDefault()
         {

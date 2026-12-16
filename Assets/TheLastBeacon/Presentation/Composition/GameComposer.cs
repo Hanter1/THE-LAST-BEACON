@@ -40,7 +40,13 @@ namespace TheLastBeacon.Presentation.Composition
             if (enemyPerception.AttackStaminaCost != enemyCombatTuning.LightAttack.StaminaCost)
             {
                 throw new InvalidOperationException(
-                    "Enemy perception stamina cost does not match the enemy swing.");
+                    "Enemy perception stamina cost does not match the enemy light swing.");
+            }
+
+            if (enemyPerception.HeavyStaminaCost != enemyCombatTuning.HeavyAttack.StaminaCost)
+            {
+                throw new InvalidOperationException(
+                    "Enemy heavy stamina cost does not match the enemy heavy swing.");
             }
 
             var enemyCombat = new CombatActor(EnemyCombatId, enemyCombatTuning);
@@ -55,7 +61,8 @@ namespace TheLastBeacon.Presentation.Composition
                 enemyBrain,
                 enemyCombat,
                 enemyHits,
-                new EnemyMotionSettings());
+                new EnemyMotionSettings(),
+                enemyPerception);
         }
     }
 }
