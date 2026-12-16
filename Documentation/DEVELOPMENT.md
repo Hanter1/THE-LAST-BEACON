@@ -4,6 +4,8 @@
 
 Open this folder in Unity `6000.3.30f1` (changeset `2fdaaa454674`). `ProjectSettings/ProjectVersion.txt` records that version. The Editor was not installed in the environment that created the project, so the first open on a machine is also the first package resolve.
 
+Cursor reads `.cursor/rules/the-last-beacon.mdc` in this repository. The rule restates the layering: Domain and Application do not reference Unity, concrete types are wired in `GameComposer`, and there is no service locator.
+
 Text serialization and visible meta files are on. Enter Play Mode does not disable domain reload or scene reload. The root namespace for generated projects is `TheLastBeacon`. Color space is Linear. The standalone player runs in the background. Resolution defaults to 1920x1080. Bundle version is `0.1.0`. The application id is `com.Hanter1.TheLastBeacon`.
 
 ## Packages

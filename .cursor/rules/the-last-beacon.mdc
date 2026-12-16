@@ -1,0 +1,17 @@
+---
+description: Layering and composition for THE LAST BEACON
+alwaysApply: true
+---
+
+# THE LAST BEACON
+
+Unity `6000.3.30f1`, URP. Docs: `Documentation/ARCHITECTURE.md`, `DEVELOPMENT.md`, `DECISIONS.md`.
+
+- Domain and Application do not reference `UnityEngine`, Unity mathematics, or package assemblies. `noEngineReferences` stays on those asmdefs.
+- Use block namespaces. Keep the code compatible with C# 9.
+- Wire concrete types only in `GameComposer`. Do not add a service locator, a global singleton, or `DontDestroyOnLoad`.
+- `autoReferenced` stays false. A new assembly names its references. Do not add a reference cycle.
+- `PlayerInputActions` stays in a folder named `Resources`. Do not generate a C# wrapper. Gameplay reads `IPlayerInput`.
+- One swing marks a target id once through `TryMarkTarget` before `ReceiveHit`.
+- Do not hand-write `Prototype_Arena.unity`. The saved scene is an empty `GameBootstrap`. The arena is built at play.
+- Do not claim the Editor, Play Mode, the camera, device input, or the NavMesh were tested unless that run actually happened.
