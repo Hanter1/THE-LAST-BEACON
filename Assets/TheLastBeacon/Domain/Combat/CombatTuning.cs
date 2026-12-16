@@ -1,0 +1,116 @@
+using System;
+
+namespace TheLastBeacon.Domain.Combat
+{
+    /// <summary>
+    /// Separated action profiles plus the pools, the attack cooldown, and hurt i-frames.
+    /// </summary>
+    public sealed class CombatTuning
+    {
+        public CombatTuning(
+            ActionProfile lightAttack,
+            ActionProfile heavyAttack,
+            ActionProfile dodge,
+            ActionProfile block,
+            float attackCooldown,
+            float hurtInvulnerability,
+            float maximumHealth,
+            float maximumStamina,
+            float staminaRegenPerSecond,
+            float staminaRegenDelay)
+        {
+            if (lightAttack == null)
+            {
+                throw new ArgumentNullException(nameof(lightAttack));
+            }
+
+            if (heavyAttack == null)
+            {
+                throw new ArgumentNullException(nameof(heavyAttack));
+            }
+
+            if (dodge == null)
+            {
+                throw new ArgumentNullException(nameof(dodge));
+            }
+
+            if (block == null)
+            {
+                throw new ArgumentNullException(nameof(block));
+            }
+
+            CombatNumbers.RequireNonNegative(attackCooldown, nameof(attackCooldown));
+            CombatNumbers.RequireNonNegative(hurtInvulnerability, nameof(hurtInvulnerability));
+            CombatNumbers.RequirePositive(maximumHealth, nameof(maximumHealth));
+            CombatNumbers.RequirePositive(maximumStamina, nameof(maximumStamina));
+            CombatNumbers.RequireNonNegative(staminaRegenPerSecond, nameof(staminaRegenPerSecond));
+            CombatNumbers.RequireNonNegative(staminaRegenDelay, nameof(staminaRegenDelay));
+
+            LightAttack = lightAttack;
+            HeavyAttack = heavyAttack;
+            Dodge = dodge;
+            Block = block;
+            AttackCooldown = attackCooldown;
+            HurtInvulnerability = hurtInvulnerability;
+            MaximumHealth = maximumHealth;
+            MaximumStamina = maximumStamina;
+            StaminaRegenPerSecond = staminaRegenPerSecond;
+            StaminaRegenDelay = staminaRegenDelay;
+        }
+
+        public ActionProfile LightAttack { get; }
+
+        public ActionProfile HeavyAttack { get; }
+
+        public ActionProfile Dodge { get; }
+
+        public ActionProfile Block { get; }
+
+        public float AttackCooldown { get; }
+
+        public float HurtInvulnerability { get; }
+
+        public float MaximumHealth { get; }
+
+        public float MaximumStamina { get; }
+
+        public float StaminaRegenPerSecond { get; }
+
+        public float StaminaRegenDelay { get; }
+
+        /// <summary>
+        /// The test enemy's swing is the light profile. Heavy matches it so a
+        /// second attack button is not a different move. Dodge and block are unused.
+        /// </summary>
+        public static CombatTuning CreateEnemy()
+        {
+            var attack = new ActionProfile(0.40f, 0.22f, 0.48f, 12f, 8f, false);
+            return new CombatTuning(
+                attack,
+                attack,
+                new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
+                new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
+                0.35f,
+                0.35f,
+                50f,
+                100f,
+                20f,
+                0.40f);
+        }
+
+        public static CombatTuning CreateDefault()
+        {
+            return new CombatTuning(
+                new ActionProfile(0.12f, 0.18f, 0.28f, 15f, 12f, false),
+                new ActionProfile(0.35f, 0.22f, 0.50f, 35f, 28f, false),
+                new ActionProfile(0.06f, 0.25f, 0.20f, 0f, 20f, false),
+                new ActionProfile(0.10f, 0f, 0.22f, 3f, 8f, true),
+                0.15f,
+                0.40f,
+                100f,
+                100f,
+                25f,
+                0.70f);
+        }
+    }
+}

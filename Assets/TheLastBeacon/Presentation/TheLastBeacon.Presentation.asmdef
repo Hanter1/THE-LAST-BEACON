@@ -1,0 +1,21 @@
+{
+  "name": "TheLastBeacon.Presentation",
+  "rootNamespace": "TheLastBeacon.Presentation",
+  "references": [
+    "TheLastBeacon.Domain",
+    "TheLastBeacon.Application",
+    "TheLastBeacon.Infrastructure",
+    "Unity.Cinemachine",
+    "Unity.AI.Navigation",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
