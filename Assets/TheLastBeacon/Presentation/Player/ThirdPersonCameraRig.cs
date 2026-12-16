@@ -55,6 +55,60 @@ namespace TheLastBeacon.Presentation.Player
             }
         }
 
+        /// <summary>
+        /// Moves yaw and pitch toward a lock pose, never faster than the settings allow.
+        /// Free look uses <see cref="ApplyLook"/> and is unchanged.
+        /// </summary>
+        public void BlendToward(float yawDegrees, float pitchDegrees, float deltaTime)
+        {
+            if (!_ready)
+            {
+                throw new InvalidOperationException("Camera rig is not initialized.");
+            }
+
+            if (deltaTime < 0f)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(deltaTime),
+                    deltaTime,
+                    "Delta time cannot be negative.");
+            }
+
+            if (pitchDegrees < _settings.MinPitchDegrees)
+            {
+                pitchDegrees = _settings.MinPitchDegrees;
+            }
+
+            if (pitchDegrees > _settings.MaxPitchDegrees)
+            {
+                pitchDegrees = _settings.MaxPitchDegrees;
+            }
+
+            _yaw = MoveAngle(_yaw, yawDegrees, _settings.LockMaxYawDegreesPerSecond * deltaTime);
+            _pitch = MoveAngle(_pitch, pitchDegrees, _settings.LockMaxPitchDegreesPerSecond * deltaTime);
+        }
+
+        static float MoveAngle(float current, float target, float maxStep)
+        {
+            float delta = Mathf.DeltaAngle(current, target);
+            if (maxStep < 0f)
+            {
+                maxStep = 0f;
+            }
+
+            if (delta > maxStep)
+            {
+                delta = maxStep;
+            }
+
+            if (delta < -maxStep)
+            {
+                delta = -maxStep;
+            }
+
+            return current + delta;
+        }
+
         public void SnapToStoredAngles()
         {
             if (!_ready)

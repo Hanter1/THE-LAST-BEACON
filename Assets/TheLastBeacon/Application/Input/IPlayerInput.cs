@@ -23,5 +23,10 @@ namespace TheLastBeacon.Application.Input
         bool DodgePressed { get; }
 
         bool BlockHeld { get; }
+
+        /// <summary>
+        /// True on the frame the lock-on control goes down. Middle mouse.
+        /// </summary>
+        bool LockOnPressed { get; }
     }
 }

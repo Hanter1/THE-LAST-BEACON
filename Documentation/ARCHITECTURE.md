@@ -55,13 +55,19 @@ Gameplay code publishes and subscribes through `GameSession.Events`. It does not
 
 `IPlayerInput` is the port. `InputVector2` carries Move and Look so Application does not mention `UnityEngine.Vector2`.
 
-`PlayerInputActions.inputactions` is the only binding list. It sits in a `Resources` folder so `GameComposer` can construct the adapter before a scene exists to assign the asset. The adapter instantiates a private copy, enables the `Player` map, and polls it. Jump, LightAttack, HeavyAttack, and Dodge are the frame the button goes down. Sprint and Block stay true while the key is held. Move is the raw WASD composite. Look is the mouse delta in pixels for this frame.
+`PlayerInputActions.inputactions` is the only binding list. It sits in a `Resources` folder so `GameComposer` can construct the adapter before a scene exists to assign the asset. The adapter instantiates a private copy, enables the `Player` map, and polls it. Jump, LightAttack, HeavyAttack, Dodge, and LockOn are the frame the button goes down. LockOn is the middle mouse button. Sprint and Block stay true while the key is held. Move is the raw WASD composite. Look is the mouse delta in pixels for this frame.
+
+## Lock-on
+
+`ILockableTarget` exposes an id, alive, and a `WorldPoint`. `LockableCombatant` implements it for the test enemy. `TargetLockOnController` turns those into `LockOnCandidate` values (distance, signed angle, visibility) and calls `LockOnSelector`. Default tuning is maximum 12 m, minimum 0.75 m, field of view 70 degrees, switch sensitivity 6 pixels. The selector returns an id or zero. The camera and the dodge planner read that result. They are not inside the selector.
 
 ## Third-person body
 
 `PlayerMotor` in Application turns Move into a camera-relative velocity. It normalizes diagonals, sprints, jumps, applies gravity, and steps the body yaw toward the move direction. It still does not read combat buttons. `ThirdPersonPlayer` reads Move, Look, Jump, Sprint, and, through `CombatIntentReader`, LightAttack, HeavyAttack, Dodge, and Block. While a combat action is running, Move, Jump, and Sprint are passed in as idle. A dodge active window replaces the horizontal velocity.
 
-`ThirdPersonCameraRig` turns Look into yaw and pitch on a pivot at the player's head. The pivot's yaw is the movement reference. `CinemachineThirdPersonFollow` sits behind that pivot. Obstacle avoidance is on, filtered to the Default layer, and the Player tag is ignored so the body does not shove the camera. Sensitivities and distances live on `ThirdPersonCameraSettings`, created in `PlayableWorldBuilder`.
+`ThirdPersonCameraRig` turns Look into yaw and pitch on a pivot at the player's head. The pivot's yaw is the movement reference when nothing is locked. `CinemachineThirdPersonFollow` sits behind that pivot. Obstacle avoidance is on, filtered to the Default layer, and the Player tag is ignored so the body does not shove the camera. Sensitivities and distances live on `ThirdPersonCameraSettings`, created in `PlayableWorldBuilder`.
+
+While `TargetLockOnController` holds a target, the same rig calls `BlendToward` instead of `ApplyLook`. Yaw and pitch move toward the target at `LockMaxYawDegreesPerSecond` and `LockMaxPitchDegreesPerSecond`. Clearing the lock returns to mouse orbit from those angles.
 
 ## Combat
 
@@ -78,13 +84,19 @@ Attack cooldown is 0.15 s after an attack's recovery, and it blocks only light a
 
 `DamageCalculator.Resolve` is the only place a hit changes health. `CombatActor.ReceiveHit` is the gameplay entry. One damaging active window keeps a set of target ids. `TryMarkTarget` returns false for the attacker's own id and for an id already marked in that window. `MeleeHitQuery` overlaps a sphere (radius 0.7, 1.15 forward, height 1) and calls `ReceiveHit` only after a mark succeeds.
 
-The same frame tries dodge, then light, then heavy, then block. A short stamina pool skips that action and tries the next. The cost is spent in full when the action starts, or not at all. Movement stays locked until the action is idle again. Dodge travel is 3.2 m over the active duration, along the facing yaw.
+The same frame tries dodge, then light, then heavy, then block. A short stamina pool skips that action and tries the next. The cost is spent in full when the action starts, or not at all. Movement stays locked until the action is idle again, and also while `IsStunned`. A damaging hit that is not blocked interrupts the player and stuns for `StunDuration` (0.35 s on the default tuning). Block chip does not.
+
+Dodge travel is 3.2 m over the active duration. The direction comes from the stick: forward, back, left, or right, and forward when the stick is inside the dead zone. The reference yaw is the camera, or the yaw toward the locked target. That yaw is latched when the dodge starts.
+
+`CombatStanceView` reads Idle, LightAttack, HeavyAttack, Blocking, Dodging, Stunned, or Dead from the actor. It does not advance time.
+
+`AttackWindow` is the optional animator gate. One swing id opens once. `MeleeHitQuery` waits for that open only after `UseAnimatorEvents()`. With no animator, the active phase is still the hit window, and `TryMarkTarget` still rejects a second id. `CombatAnimationDriver` sets Speed, IsGrounded, IsBlocking, IsDodging, IsLockedOn, AttackType, HitReaction, and IsDead when a controller is present, and does nothing when it is not. `CombatFeedback` plays a short generated tone, a small flash, and a floating number. A block uses a higher tone. A dodge leaves a brief ghost.
 
 The player body has a `Hurtbox`. The test enemy is the body the player strikes. Its own `MeleeHitQuery` uses the same mark-once rule against the player.
 
 ## Test enemy
 
-`EnemyBrain` reads a horizontal distance. Detect range is 8 m and lose range is 10 m, so a target inside 8 m is acquired and is dropped only after 10 m. Attack range is 1.65 m. Inside that range the brain starts the enemy's light swing: startup 0.40 s, active 0.22 s, recovery 0.48 s, 12 damage, 8 stamina. Attack cooldown is 0.35 s. Hurt invulnerability is 0.35 s. Health is 50.
+`EnemyBrain` reads a horizontal distance. Detect range is 8 m and lose range is 10 m, so a target inside 8 m is acquired and is dropped only after 10 m. Attack range is 1.65 m. Inside that range the brain enters Telegraph for 0.30 s and does not open a hit window. It then starts a light swing when the distance is under 1.20 m (startup 0.40 s, active 0.22 s, recovery 0.48 s, 12 damage, 8 stamina) or a heavy swing from 1.20 m to 1.65 m (startup 0.55 s, active 0.28 s, recovery 0.62 s, 18 damage, 14 stamina). Attack cooldown is 0.45 s. Hurt invulnerability is 0.35 s. Health is 50. After the swing, Recovery holds until the actor is idle and another swing is affordable. Losing the target enters Patrol, which walks back to the spawn and returns to Idle at the anchor.
 
 A lost health point that is not fatal interrupts the swing and enters Stunned for 0.55 s. A fatal hit enters Dead. Recovery holds while the swing or the cooldown is still running, then returns to Chase, Attack, or Idle.
 
@@ -122,7 +134,7 @@ Assets/Settings/UniversalRenderPipelineGlobalSettings.asset
 
 ## Out of scope here
 
-Edit Mode tests cover health, stamina, damage calculation, dodge state, and attack state. Play Mode tests cover player movement, enemy damage, and enemy death. The Unity Editor has not run either assembly. Saving `Assets/Scenes/Prototype_Arena.unity` is an Editor step in `DEVELOPMENT.md`. The repository does not contain that scene file.
+Edit Mode tests cover health, stamina, damage calculation, dodge state, attack state, lock-on selection, attack windows, dodge direction, combat stance, and the enemy telegraph, recovery, and patrol. A .NET run of those methods is recorded in `API.md`. Play Mode tests cover player movement, enemy damage, and enemy death. The Unity Editor has not run the Play Mode assembly for the lock-on pass, and the lock-on camera has not been watched in a Game view. `DEVELOPMENT.md` has the steps to save `Prototype_Arena.unity`. This tree still does not contain that scene file.
 
 A static read of the assemblies found no reference cycle. Domain references nothing. Application references Domain. Infrastructure references Domain and Application. Presentation references Domain, Application, and Infrastructure. Edit Mode references Domain. Play Mode references Domain and Presentation. Neither test assembly is referenced by gameplay code.
 

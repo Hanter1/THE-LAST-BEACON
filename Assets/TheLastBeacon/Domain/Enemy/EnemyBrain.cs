@@ -5,9 +5,9 @@ using TheLastBeacon.Domain.States;
 namespace TheLastBeacon.Domain.Enemy
 {
     /// <summary>
-    /// Idle, Chase, Attack, Recovery, Stunned, and Dead. States do not call
-    /// <see cref="StateMachine.ChangeState"/> from <see cref="IState.Tick"/>.
-    /// The swing is the combat actor's light attack, so one id is marked once.
+    /// Idle, Chase, Telegraph, Attack, Recovery, Stunned, Dead, and Patrol.
+    /// States do not call <see cref="StateMachine.ChangeState"/> from <see cref="IState.Tick"/>.
+    /// A swing is either the light or the heavy profile. One id is marked once.
     /// </summary>
     public sealed class EnemyBrain
     {
@@ -21,6 +21,8 @@ namespace TheLastBeacon.Domain.Enemy
         readonly RecoveryState _recovery;
         readonly StunnedState _stunned;
         readonly DeadState _dead;
+        readonly TelegraphState _telegraph;
+        readonly PatrolState _patrol;
         float _healthSeen;
 
         public EnemyBrain(CombatActor combat, EnemyTuning tuning)
@@ -46,6 +48,8 @@ namespace TheLastBeacon.Domain.Enemy
             _recovery = new RecoveryState(_board);
             _stunned = new StunnedState(_board);
             _dead = new DeadState(_board);
+            _telegraph = new TelegraphState(_board);
+            _patrol = new PatrolState(_board);
             _healthSeen = combat.Health.Current;
             _machine = new StateMachine();
             _machine.ChangeState(_idle);
@@ -61,6 +65,16 @@ namespace TheLastBeacon.Domain.Enemy
             get { return _board.WantsChase; }
         }
 
+        public bool WantsReturn
+        {
+            get { return _board.WantsReturn; }
+        }
+
+        public bool HeavySwing
+        {
+            get { return _board.HeavySwing; }
+        }
+
         public void Tick(float deltaTime, EnemySense sense)
         {
             if (deltaTime < 0f)
@@ -74,6 +88,7 @@ namespace TheLastBeacon.Domain.Enemy
             _board.Sense = sense;
             _board.AttackPressed = false;
             _board.WantsChase = false;
+            _board.WantsReturn = false;
 
             bool damaged = _combat.Health.Current < _healthSeen;
             _healthSeen = _combat.Health.Current;
@@ -101,9 +116,9 @@ namespace TheLastBeacon.Domain.Enemy
                 _machine.Tick(deltaTime);
             }
 
-            var intent = _board.AttackPressed
-                ? new CombatIntent(true, false, false, false)
-                : new CombatIntent(false, false, false, false);
+            bool light = _board.AttackPressed && !_board.HeavySwing;
+            bool heavy = _board.AttackPressed && _board.HeavySwing;
+            var intent = new CombatIntent(light, heavy, false, false);
             _combat.Tick(deltaTime, intent);
         }
 
@@ -144,6 +159,16 @@ namespace TheLastBeacon.Domain.Enemy
                 return _dead;
             }
 
+            if (mode == EnemyMode.Telegraph)
+            {
+                return _telegraph;
+            }
+
+            if (mode == EnemyMode.Patrol)
+            {
+                return _patrol;
+            }
+
             return _idle;
         }
 
@@ -152,8 +177,12 @@ namespace TheLastBeacon.Domain.Enemy
             public EnemyMode Mode;
             public EnemyMode RequestedMode;
             public bool WantsChase;
+            public bool WantsReturn;
             public bool AttackPressed;
+            public bool HeavySwing;
+            public bool Engaged;
             public float StunRemaining;
+            public float TelegraphRemaining;
             public EnemySense Sense;
             public CombatActor Combat;
             public EnemyTuning Tuning;
@@ -181,6 +210,7 @@ namespace TheLastBeacon.Domain.Enemy
             {
                 Board.RequestedMode = Kind;
                 Board.WantsChase = false;
+                Board.WantsReturn = false;
                 Board.AttackPressed = false;
                 OnTick(deltaTime);
             }
@@ -197,15 +227,24 @@ namespace TheLastBeacon.Domain.Enemy
 
             protected bool CanAffordAttack()
             {
+                ChooseSwing();
+                float cost = Board.HeavySwing
+                    ? Board.Tuning.HeavyStaminaCost
+                    : Board.Tuning.AttackStaminaCost;
                 return Board.Combat.AttackCooldownRemaining <= 0f
-                    && Board.Combat.Stamina.Current >= Board.Tuning.AttackStaminaCost;
+                    && Board.Combat.Stamina.Current >= cost;
+            }
+
+            protected void ChooseSwing()
+            {
+                Board.HeavySwing = Board.Sense.Distance >= Board.Tuning.HeavyCommitRange;
             }
 
             protected void LeaveRangeOrApproach()
             {
                 if (!Board.Sense.HasLivingTarget || Board.Sense.Distance > Board.Tuning.LoseRange)
                 {
-                    Board.RequestedMode = EnemyMode.Idle;
+                    Board.RequestedMode = EnemyMode.Patrol;
                     return;
                 }
 
@@ -217,7 +256,7 @@ namespace TheLastBeacon.Domain.Enemy
 
                 if (CanAffordAttack())
                 {
-                    Board.RequestedMode = EnemyMode.Attack;
+                    Board.RequestedMode = EnemyMode.Telegraph;
                 }
             }
         }
@@ -241,9 +280,14 @@ namespace TheLastBeacon.Domain.Enemy
                     return;
                 }
 
-                Board.RequestedMode = Board.Sense.Distance <= Board.Tuning.AttackRange
-                    ? EnemyMode.Attack
-                    : EnemyMode.Chase;
+                Board.Engaged = true;
+                if (Board.Sense.Distance <= Board.Tuning.AttackRange && CanAffordAttack())
+                {
+                    Board.RequestedMode = EnemyMode.Telegraph;
+                    return;
+                }
+
+                Board.RequestedMode = EnemyMode.Chase;
             }
         }
 
@@ -259,17 +303,22 @@ namespace TheLastBeacon.Domain.Enemy
                 get { return EnemyMode.Chase; }
             }
 
+            protected override void OnEnter()
+            {
+                Board.Engaged = true;
+            }
+
             protected override void OnTick(float deltaTime)
             {
                 if (!Board.Sense.HasLivingTarget || Board.Sense.Distance > Board.Tuning.LoseRange)
                 {
-                    Board.RequestedMode = EnemyMode.Idle;
+                    Board.RequestedMode = EnemyMode.Patrol;
                     return;
                 }
 
-                if (Board.Sense.Distance <= Board.Tuning.AttackRange)
+                if (Board.Sense.Distance <= Board.Tuning.AttackRange && CanAffordAttack())
                 {
-                    Board.RequestedMode = EnemyMode.Attack;
+                    Board.RequestedMode = EnemyMode.Telegraph;
                     return;
                 }
 
@@ -372,11 +421,80 @@ namespace TheLastBeacon.Domain.Enemy
 
                 if (!Board.Sense.HasLivingTarget || Board.Sense.Distance > Board.Tuning.LoseRange)
                 {
-                    Board.RequestedMode = EnemyMode.Idle;
+                    Board.RequestedMode = EnemyMode.Patrol;
                     return;
                 }
 
                 Board.RequestedMode = EnemyMode.Chase;
+            }
+        }
+
+        sealed class TelegraphState : EnemyState
+        {
+            public TelegraphState(Board board)
+                : base(board)
+            {
+            }
+
+            public override EnemyMode Kind
+            {
+                get { return EnemyMode.Telegraph; }
+            }
+
+            protected override void OnEnter()
+            {
+                Board.Engaged = true;
+                Board.TelegraphRemaining = Board.Tuning.TelegraphDuration;
+                ChooseSwing();
+            }
+
+            protected override void OnTick(float deltaTime)
+            {
+                if (!Board.Sense.HasLivingTarget || Board.Sense.Distance > Board.Tuning.LoseRange)
+                {
+                    Board.RequestedMode = EnemyMode.Patrol;
+                    return;
+                }
+
+                Board.TelegraphRemaining -= deltaTime;
+                if (Board.TelegraphRemaining > 0f)
+                {
+                    return;
+                }
+
+                Board.RequestedMode = EnemyMode.Attack;
+            }
+        }
+
+        sealed class PatrolState : EnemyState
+        {
+            public PatrolState(Board board)
+                : base(board)
+            {
+            }
+
+            public override EnemyMode Kind
+            {
+                get { return EnemyMode.Patrol; }
+            }
+
+            protected override void OnTick(float deltaTime)
+            {
+                if (Board.Sense.HasLivingTarget && Board.Sense.Distance <= Board.Tuning.DetectRange)
+                {
+                    Board.Engaged = true;
+                    Board.RequestedMode = Board.Sense.Distance <= Board.Tuning.AttackRange
+                        && CanAffordAttack()
+                        ? EnemyMode.Telegraph
+                        : EnemyMode.Chase;
+                    return;
+                }
+
+                Board.WantsReturn = true;
+                if (Board.Sense.AtAnchor)
+                {
+                    Board.RequestedMode = EnemyMode.Idle;
+                }
             }
         }
 

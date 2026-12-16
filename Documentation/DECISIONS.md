@@ -74,7 +74,7 @@ One frame tries dodge, then light, then heavy, then block. If stamina cannot pay
 
 A saved `NavMeshData` asset needs the Editor's Bake action, and this environment has no Editor. `PlayableWorldBuilder` puts a `NavMeshSurface` on an object whose children are the floor and the Not Walkable blocks, and calls `BuildNavMesh` before the agent exists. The player spawn and the enemy spawn must sample onto that mesh. The agent is warped there. The enemy's trigger capsule is not part of the bake.
 
-`EnemyBrain` decides Idle, Chase, Attack, Recovery, Stunned, and Dead without Unity types. Chase is the only mode that sets a destination. The swing is the enemy `CombatActor` light attack, so `TryMarkTarget` still rejects a second hit from the same swing. `Interrupt` drops that swing when a non-fatal hit arrives. A fatal hit goes to Dead and does not pass through Stunned.
+`EnemyBrain` decides Idle, Chase, Telegraph, Attack, Recovery, Stunned, Dead, and Patrol without Unity types. Chase sets a destination on the player. Patrol sets a destination on the spawn point. A target inside attack range enters Telegraph for `TelegraphDuration` before the swing, so the active window cannot open during the tell. Distance at or past `HeavyCommitRange` selects the heavy profile; closer than that selects the light profile. `TryMarkTarget` still rejects a second hit from the same swing. `Interrupt` drops that swing when a non-fatal hit arrives. A fatal hit goes to Dead and does not pass through Stunned. Losing the target enters Patrol until `EnemySense.AtAnchor`, then Idle.
 
 The Editor is still required to import `com.unity.ai.navigation` and `com.unity.modules.ai`, to draw the NavMesh gizmo, and to save a baked asset if a future scene should not build at play.
 
@@ -83,6 +83,28 @@ The Editor is still required to import `com.unity.ai.navigation` and `com.unity.
 `Prototype_Arena.unity` is not in the repository. A hand-written scene YAML for 6000.3.30f1 would still need the Editor to prove it loads, and a Play Mode copy of the hierarchy would drop the runtime NavMesh and the generated materials when play stops. The durable scene is an object with `GameBootstrap` and no assigned fields. `DEVELOPMENT.md` has the Inspector steps to save that scene and add it to Build Settings.
 
 `ArenaVitals` creates `VitalsCanvas` and `PlayerVitalsView`, then passes the player `CombatActor` and the four widgets into `Initialize`. The bars use a 1×1 white sprite and `Image.Type.Filled`. The labels use the built-in `LegacyRuntime.ttf`. There is no `EventSystem`: the readout is not clicked, and `StandaloneInputModule` targets the old input manager, which is off. The canvas is a child of the playable root, so destroying that root removes it.
+
+## D15. Lock-on is a selector, a measurer, and the existing camera
+
+`LockOnSelector` chooses an id from candidates. It does not raycast, rotate a transform, or start an attack. `TargetLockOnController` measures distance, signed angle, and a ray, then calls the selector. `ThirdPersonCameraRig.BlendToward` turns the same pivot the free look already uses, limited by degrees per second, so leaving lock-on does not snap. A second virtual camera was rejected.
+
+Middle mouse acquires the nearest living, visible target inside the distance band and the field of view, and the next press clears it. A look magnitude at or above `SwitchSensitivity` cycles to the neighbour on that side. A dead target, a blocked ray, or a distance outside the band clears the lock. `ILockableTarget` is the presentation port. The enemy root implements it. New enemies register on the controller. There is no scene-wide search.
+
+## D16. Combat pose is derived, and animation events are optional
+
+`CombatActor` still owns Startup, Active, and Recovery. `CombatStanceView` maps that, plus stun and death, onto Idle, LightAttack, HeavyAttack, Blocking, Dodging, Stunned, and Dead. A second player state machine would have to stay in step with the phase clock, so it was not added.
+
+A real hit that is not blocked sets `StunDuration` (0.35 s on the player) and interrupts the current action. Block chip does not. Dodge i-frames still ignore the hit. The enemy's own stun remains the brain timer.
+
+`AttackWindow` records one open per swing id. `MeleeHitQuery` keeps using `CanConnectHits` until `UseAnimatorEvents()` is called. That is how the prototype still lands hits with no clips. `API.md` lists the animator parameters and the event names.
+
+## D17. Dodge direction is data, then a yaw
+
+`DodgeDirectionReader` maps the stick to forward, back, left, or right. An idle stick dodges forward, which is the previous facing-yaw dodge. `DodgeTravel` adds that offset to a reference yaw. The reference is the camera yaw when free, and the flat yaw toward the locked target when locked. The yaw is latched for the whole dodge. Stamina cost, cooldown, i-frames, and recovery stay on the dodge `ActionProfile` and `CombatActor`.
+
+## D18. Stamina has one implementation
+
+`Stamina.TrySpend` either takes the full cost or leaves the pool unchanged, so it cannot go negative. `Stamina.Tick` waits `StaminaRegenDelay` after a spend, then adds `StaminaRegenPerSecond` up to the maximum. Light, heavy, dodge, and block costs live only on their `ActionProfile`. The enemy brain reads those same costs before it requests a swing. No presenter keeps a second pool.
 
 ## D14. The static check did not change gameplay
 

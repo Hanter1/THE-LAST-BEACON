@@ -11,7 +11,9 @@ namespace TheLastBeacon.Presentation.Player
     /// <summary>
     /// Drives a CharacterController from <see cref="IPlayerInput"/>, <see cref="PlayerMotor"/>,
     /// and <see cref="CombatActor"/>. Reads Move, Look, Jump, Sprint, LightAttack,
-    /// HeavyAttack, Dodge, and Block.
+    /// HeavyAttack, Dodge, Block, and LockOn. A lock replaces mouse orbit with a
+    /// capped blend toward the target. Dodge travel uses the stick relative to
+    /// that target, or relative to the camera when nothing is locked.
     /// </summary>
     public sealed class ThirdPersonPlayer : MonoBehaviour
     {
@@ -22,11 +24,16 @@ namespace TheLastBeacon.Presentation.Player
         CombatActor _combat;
         MeleeHitQuery _hits;
         CombatMotionSettings _motion;
+        TargetLockOnController _lock;
+        CombatAnimationDriver _animation;
+        CombatFeedback _feedback;
         Renderer _bodyRenderer;
         MaterialPropertyBlock _bodyBlock;
         Color _bodyColor;
         float _verticalSpeed;
         float _facingYaw;
+        float _dodgeTravelYaw;
+        bool _dodgeLatched;
         bool _ready;
 
         public CombatActor Combat
@@ -98,6 +105,21 @@ namespace TheLastBeacon.Presentation.Player
             _ready = true;
         }
 
+        public void BindLockOn(TargetLockOnController lockOn)
+        {
+            _lock = lockOn;
+        }
+
+        public void BindAnimation(CombatAnimationDriver animation)
+        {
+            _animation = animation;
+        }
+
+        public void BindFeedback(CombatFeedback feedback)
+        {
+            _feedback = feedback;
+        }
+
         void Update()
         {
             if (!_ready)
@@ -105,21 +127,37 @@ namespace TheLastBeacon.Presentation.Player
                 throw new InvalidOperationException("ThirdPersonPlayer is not initialized.");
             }
 
-            _camera.ApplyLook(_input.Look);
             float deltaTime = Time.deltaTime;
+            if (_lock != null)
+            {
+                _lock.Tick(_input.LockOnPressed, _input.Look.X);
+            }
+
+            bool locked = _lock != null && _lock.IsLocked;
+            if (locked)
+            {
+                AimAtLock(deltaTime);
+            }
+            else
+            {
+                _camera.ApplyLook(_input.Look);
+            }
+
             CombatIntent intent = CombatIntentReader.Read(_input);
             _combat.Tick(deltaTime, intent);
             _hits.Resolve();
+            LatchDodge(locked);
 
-            bool committed = _combat.Phase != CombatPhase.Idle || _combat.IsDead;
+            bool committed = _combat.Phase != CombatPhase.Idle || _combat.IsDead || _combat.IsStunned;
             InputVector2 move = committed ? InputVector2.Zero : _input.Move;
             bool jumpPressed = !committed && _input.JumpPressed;
             bool sprintHeld = !committed && _input.SprintHeld;
+            float referenceYaw = locked ? YawTowardLock() : _camera.YawDegrees;
             var step = PlayerMotor.Advance(
                 move,
                 jumpPressed,
                 sprintHeld,
-                _camera.YawDegrees,
+                referenceYaw,
                 _facingYaw,
                 _verticalSpeed,
                 _controller.isGrounded,
@@ -127,20 +165,89 @@ namespace TheLastBeacon.Presentation.Player
                 deltaTime);
             _verticalSpeed = step.VerticalSpeed;
             _facingYaw = step.FacingYawDegrees;
+            if (locked && _combat.Kind != CombatKind.Dodge)
+            {
+                _facingYaw = referenceYaw;
+            }
 
             var velocity = new Vector3(step.VelocityX, _verticalSpeed, step.VelocityZ);
             if (_combat.DodgeBurst && _combat.DodgeActiveDuration > 0.0001f)
             {
                 float speed = _motion.DodgeDistance / _combat.DodgeActiveDuration;
-                float yawRadians = _facingYaw * Mathf.Deg2Rad;
+                float yawRadians = _dodgeTravelYaw * Mathf.Deg2Rad;
                 velocity.x = Mathf.Sin(yawRadians) * speed;
                 velocity.z = Mathf.Cos(yawRadians) * speed;
+                if (!locked)
+                {
+                    _facingYaw = _dodgeTravelYaw;
+                }
             }
 
             _controller.Move(velocity * deltaTime);
             transform.rotation = Quaternion.Euler(0f, _facingYaw, 0f);
             _camera.SnapToStoredAngles();
+            if (_animation != null)
+            {
+                float planar = new Vector2(velocity.x, velocity.z).magnitude;
+                _animation.Present(planar, _controller.isGrounded, locked);
+            }
+
+            if (_feedback != null)
+            {
+                _feedback.Tick(_combat.DodgeBurst);
+            }
+
             UrpTint.Apply(_bodyRenderer, _bodyBlock, BodyTint());
+        }
+
+        void LatchDodge(bool locked)
+        {
+            if (_combat.Kind != CombatKind.Dodge)
+            {
+                _dodgeLatched = false;
+                return;
+            }
+
+            if (_dodgeLatched)
+            {
+                return;
+            }
+
+            float referenceYaw = locked ? YawTowardLock() : _camera.YawDegrees;
+            DodgeDirection direction = DodgeDirectionReader.Read(_input.Move.X, _input.Move.Y);
+            _dodgeTravelYaw = DodgeTravel.YawDegrees(referenceYaw, direction);
+            _dodgeLatched = true;
+        }
+
+        void AimAtLock(float deltaTime)
+        {
+            Vector3 from = _camera.transform.position;
+            Vector3 to = LockFocus() - from;
+            float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            float flat = new Vector2(to.x, to.z).magnitude;
+            float pitch = 0f;
+            if (flat > 0.001f || Mathf.Abs(to.y) > 0.001f)
+            {
+                pitch = -Mathf.Atan2(to.y, flat) * Mathf.Rad2Deg;
+            }
+
+            _camera.BlendToward(yaw, pitch, deltaTime);
+        }
+
+        float YawTowardLock()
+        {
+            Vector3 from = transform.position;
+            Vector3 focus = LockFocus();
+            return DodgeTravel.Toward(
+                new WorldPoint(from.x, from.y, from.z),
+                new WorldPoint(focus.x, focus.y, focus.z),
+                _camera.YawDegrees);
+        }
+
+        Vector3 LockFocus()
+        {
+            WorldPoint focus = _lock.Focus;
+            return new Vector3(focus.X, focus.Y, focus.Z);
         }
 
         Color BodyTint()
@@ -148,6 +255,11 @@ namespace TheLastBeacon.Presentation.Player
             if (_combat.IsDead)
             {
                 return new Color(0.2f, 0.2f, 0.2f);
+            }
+
+            if (_combat.IsStunned)
+            {
+                return new Color(0.75f, 0.55f, 0.2f);
             }
 
             if (_combat.Kind == CombatKind.Dodge && _combat.DodgeBurst)

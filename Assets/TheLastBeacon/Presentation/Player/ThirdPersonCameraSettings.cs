@@ -33,5 +33,9 @@ namespace TheLastBeacon.Presentation.Player
         public float DampingIntoCollision = 0.05f;
 
         public float DampingFromCollision = 0.35f;
+
+        public float LockMaxYawDegreesPerSecond = 140f;
+
+        public float LockMaxPitchDegreesPerSecond = 70f;
     }
 }

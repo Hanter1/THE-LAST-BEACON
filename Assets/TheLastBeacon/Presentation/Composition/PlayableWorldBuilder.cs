@@ -31,7 +31,8 @@ namespace TheLastBeacon.Presentation.Composition
             EnemyBrain enemyBrain,
             CombatActor enemyCombat,
             CombatMotionSettings enemyHits,
-            EnemyMotionSettings enemyMotion)
+            EnemyMotionSettings enemyMotion,
+            EnemyTuning enemyTuning)
         {
             if (session == null)
             {
@@ -66,6 +67,11 @@ namespace TheLastBeacon.Presentation.Composition
             if (enemyMotion == null)
             {
                 throw new ArgumentNullException(nameof(enemyMotion));
+            }
+
+            if (enemyTuning == null)
+            {
+                throw new ArgumentNullException(nameof(enemyTuning));
             }
 
             if (playerCombat.Id == enemyCombat.Id)
@@ -193,6 +199,15 @@ namespace TheLastBeacon.Presentation.Composition
             playerHurtbox.Initialize(playerCombat);
             var hits = playerObject.AddComponent<MeleeHitQuery>();
             hits.Initialize(playerCombat, playerMotion);
+            var playerWindow = new AttackWindow();
+            hits.SetGate(playerWindow);
+            playerObject.AddComponent<AttackWindowRelay>().Initialize(playerWindow, playerCombat);
+            var playerAnimation = playerObject.AddComponent<CombatAnimationDriver>();
+            playerAnimation.Initialize(playerCombat, playerWindow);
+            var playerFeedback = playerObject.AddComponent<CombatFeedback>();
+            playerFeedback.Initialize(playerCombat);
+            var lockOn = playerObject.AddComponent<TargetLockOnController>();
+            lockOn.Initialize(LockOnTuning.CreateDefault(), pivotObject.transform, playerLayer);
             var player = playerObject.AddComponent<ThirdPersonPlayer>();
             player.Initialize(
                 session.PlayerInput,
@@ -203,6 +218,9 @@ namespace TheLastBeacon.Presentation.Composition
                 hits,
                 playerMotion,
                 bodyRenderer);
+            player.BindLockOn(lockOn);
+            player.BindAnimation(playerAnimation);
+            player.BindFeedback(playerFeedback);
             BuildRuntimeNavMesh(navRoot);
             CreateTestEnemy(
                 root.transform,
@@ -211,7 +229,9 @@ namespace TheLastBeacon.Presentation.Composition
                 enemyBrain,
                 enemyCombat,
                 enemyHits,
-                enemyMotion);
+                enemyMotion,
+                enemyTuning,
+                lockOn);
             ArenaVitals.Create(root.transform, playerCombat);
 
             GameObject createdCamera = EnsureMainCamera();
@@ -261,7 +281,9 @@ namespace TheLastBeacon.Presentation.Composition
             EnemyBrain brain,
             CombatActor combat,
             CombatMotionSettings hitsMotion,
-            EnemyMotionSettings motion)
+            EnemyMotionSettings motion,
+            EnemyTuning tuning,
+            TargetLockOnController lockOn)
         {
             var spawn = new Vector3(0f, 0.2f, motion.SpawnForward);
             NavMeshHit navHit;
@@ -303,8 +325,30 @@ namespace TheLastBeacon.Presentation.Composition
             hurtbox.Initialize(combat);
             var hits = enemy.AddComponent<MeleeHitQuery>();
             hits.Initialize(combat, hitsMotion);
+            var window = new AttackWindow();
+            hits.SetGate(window);
+            enemy.AddComponent<AttackWindowRelay>().Initialize(window, combat);
+            var animation = enemy.AddComponent<CombatAnimationDriver>();
+            animation.Initialize(combat, window);
+            var feedback = enemy.AddComponent<CombatFeedback>();
+            feedback.Initialize(combat);
+            var lockable = enemy.AddComponent<LockableCombatant>();
+            lockable.Initialize(combat);
+            if (lockOn != null)
+            {
+                lockOn.Register(lockable);
+            }
+
             var view = enemy.AddComponent<TestEnemy>();
-            view.Initialize(brain, combat, playerCombat, player, agent, hits, renderer);
+            view.Initialize(
+                brain,
+                combat,
+                playerCombat,
+                player,
+                agent,
+                hits,
+                renderer,
+                tuning.AnchorRadius);
         }
 
         static void CreateBlock(Transform parent, string name, Vector3 position, Vector3 scale, Material material)
