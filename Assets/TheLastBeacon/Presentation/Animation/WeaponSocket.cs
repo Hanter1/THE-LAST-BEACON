@@ -11,11 +11,14 @@ namespace TheLastBeacon.Presentation.Animation
     {
         AnimationConfiguration _configuration;
         Transform _blade;
+        Transform _body;
+        Transform _hand;
         bool _attached;
+        int _frames;
 
         public WeaponGrip Current { get; private set; }
 
-        public void Attach(Animator animator, AnimationConfiguration configuration)
+        public void Attach(Animator animator, AnimationConfiguration configuration, Transform body)
         {
             if (animator == null)
             {
@@ -27,21 +30,22 @@ namespace TheLastBeacon.Presentation.Animation
                 throw new ArgumentNullException(nameof(configuration));
             }
 
+            if (body == null)
+            {
+                throw new ArgumentNullException(nameof(body));
+            }
+
             _configuration = configuration;
-            Transform bone = null;
-            if (animator.avatar != null && animator.avatar.isHuman)
+            _body = body;
+            _hand = FindHand(body);
+            if (_hand == null)
             {
-                bone = animator.GetBoneTransform(HumanBodyBones.RightHand);
+                _hand = FindHand(animator.transform);
             }
 
-            if (bone == null)
+            if (_hand != null)
             {
-                bone = FindNamed(animator.transform, configuration.HandBoneNames);
-            }
-
-            if (bone != null)
-            {
-                transform.SetParent(bone, false);
+                transform.SetParent(_hand, false);
             }
 
             transform.localPosition = Vector3.zero;
@@ -54,6 +58,32 @@ namespace TheLastBeacon.Presentation.Animation
             }
         }
 
+        void LateUpdate()
+        {
+            _frames++;
+            if (_hand == null && _body != null)
+            {
+                _hand = FindHand(_body);
+                if (_hand != null)
+                {
+                    transform.SetParent(_hand, false);
+                }
+            }
+
+            if (_hand == null || _body == null || _frames < 2)
+            {
+                if (_frames > 8)
+                {
+                    enabled = false;
+                }
+
+                return;
+            }
+
+            AimWithBody();
+            enabled = false;
+        }
+
         public void Equip(string weaponId)
         {
             if (!_attached || _configuration == null)
@@ -63,46 +93,36 @@ namespace TheLastBeacon.Presentation.Animation
 
             WeaponGrip grip = _configuration.FindWeapon(weaponId);
             Current = grip;
-            Seat(grip);
             EnsureBlade();
-            _blade.localScale = new Vector3(grip.ScaleX, grip.ScaleY, grip.ScaleZ);
+            float length = grip.ScaleZ < 0.7f ? 0.72f : grip.ScaleZ;
+            _blade.localScale = new Vector3(0.07f, 0.07f, length);
+            _blade.localPosition = new Vector3(0f, 0f, length * 0.5f);
+            if (_hand != null && _body != null && _frames >= 2)
+            {
+                AimWithBody();
+            }
         }
 
         /// <summary>
-        /// Points the long axis of the blade from the hand toward the first finger.
-        /// The grip angles are only the fallback when that finger bone is missing.
+        /// The idle fingers point at the floor, so aiming along them lays the blade
+        /// at the feet. Aim once along the body forward; later hand motion carries it.
         /// </summary>
-        void Seat(WeaponGrip grip)
+        void AimWithBody()
         {
-            Transform hand = transform.parent;
-            Transform finger = null;
-            if (hand != null)
+            Vector3 aim = _body.forward + (Vector3.up * 0.2f);
+            if (aim.sqrMagnitude < 0.0001f)
             {
-                finger = FindRecursive(hand, "middle_01_r");
-                if (finger == null)
-                {
-                    finger = FindRecursive(hand, "index_01_r");
-                }
-            }
-
-            if (hand == null || finger == null)
-            {
-                transform.localPosition = new Vector3(grip.LocalX, grip.LocalY, grip.LocalZ);
-                transform.localRotation = Quaternion.Euler(grip.EulerX, grip.EulerY, grip.EulerZ);
                 return;
             }
 
-            Vector3 along = hand.InverseTransformPoint(finger.position);
-            if (along.sqrMagnitude < 0.0001f)
+            Vector3 localAim = _hand.InverseTransformDirection(aim.normalized);
+            if (localAim.sqrMagnitude < 0.0001f)
             {
-                transform.localRotation = Quaternion.Euler(grip.EulerX, grip.EulerY, grip.EulerZ);
-                transform.localPosition = new Vector3(grip.LocalX, grip.LocalY, grip.LocalZ);
                 return;
             }
 
-            along.Normalize();
-            transform.localRotation = Quaternion.FromToRotation(Vector3.forward, along);
-            transform.localPosition = along * 0.05f;
+            transform.localRotation = Quaternion.FromToRotation(Vector3.forward, localAim.normalized);
+            transform.localPosition = Vector3.zero;
         }
 
         void EnsureBlade()
@@ -137,30 +157,51 @@ namespace TheLastBeacon.Presentation.Animation
             _blade = blade.transform;
         }
 
-        static Transform FindNamed(Transform root, System.Collections.Generic.IReadOnlyList<string> names)
+        static Transform FindHand(Transform root)
         {
-            for (int i = 0; i < names.Count; i++)
+            if (root == null)
             {
-                Transform found = FindRecursive(root, names[i]);
-                if (found != null)
+                return null;
+            }
+
+            SkinnedMeshRenderer[] skinned = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int i = 0; i < skinned.Length; i++)
+            {
+                Transform[] bones = skinned[i].bones;
+                if (bones == null)
                 {
-                    return found;
+                    continue;
+                }
+
+                for (int b = 0; b < bones.Length; b++)
+                {
+                    if (bones[b] != null && IsRightHand(bones[b].name))
+                    {
+                        return bones[b];
+                    }
                 }
             }
 
-            return null;
+            return FindLoose(root);
         }
 
-        static Transform FindRecursive(Transform root, string name)
+        static bool IsRightHand(string name)
         {
-            if (root.name == name)
+            return string.Equals(name, "hand_r", System.StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(":hand_r", System.StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith("_hand_r", System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        static Transform FindLoose(Transform root)
+        {
+            if (IsRightHand(root.name))
             {
                 return root;
             }
 
             for (int i = 0; i < root.childCount; i++)
             {
-                Transform found = FindRecursive(root.GetChild(i), name);
+                Transform found = FindLoose(root.GetChild(i));
                 if (found != null)
                 {
                     return found;

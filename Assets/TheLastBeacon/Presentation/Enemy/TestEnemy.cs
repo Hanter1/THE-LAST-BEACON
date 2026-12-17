@@ -160,7 +160,7 @@ namespace TheLastBeacon.Presentation.Enemy
             Color tint = BodyColor();
             for (int i = 0; i < _renderers.Length; i++)
             {
-                if (_renderers[i] != null)
+                if (_renderers[i] != null && _renderers[i].name != "PracticeBlade")
                 {
                     UrpTint.Apply(_renderers[i], _block, tint);
                 }

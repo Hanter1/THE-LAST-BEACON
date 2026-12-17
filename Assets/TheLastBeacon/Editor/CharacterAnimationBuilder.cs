@@ -173,7 +173,7 @@ namespace TheLastBeacon.EditorTools
             Dictionary<string, AnimationClip> clips,
             bool force)
         {
-            if (!force && AssetDatabase.LoadAssetAtPath<AnimatorController>(path) != null)
+            if (!force && !ControllerIsStale(path))
             {
                 return;
             }
@@ -341,12 +341,21 @@ namespace TheLastBeacon.EditorTools
             var measured = new AnimationClipBinding(role, configured.ClipName, clip.length, false, configured.SourceFile);
             ActionProfile profile = role == AnimationClipRole.HeavyAttack ? tuning.HeavyAttack : tuning.LightAttack;
             AttackTimingReport report = AttackTimingCheck.Compare(profile, measured);
+            float action = profile.Startup + profile.Active + profile.Recovery;
+            if (action > 0.05f && clip.length > 0.05f)
+            {
+                state.speed = clip.length / action;
+            }
+
             AttackWindowStateBehaviour behaviour = state.AddStateMachineBehaviour<AttackWindowStateBehaviour>();
-            behaviour.OpenNormalized = report.OpenNormalized;
-            behaviour.CloseNormalized = report.CloseNormalized < report.OpenNormalized
-                ? report.OpenNormalized
-                : report.CloseNormalized;
-            Debug.Log("The Last Beacon animation: " + report.Note);
+            float open = action > 0.05f ? profile.Startup / action : report.OpenNormalized;
+            float close = action > 0.05f ? (profile.Startup + profile.Active) / action : report.CloseNormalized;
+            behaviour.OpenNormalized = open;
+            behaviour.CloseNormalized = close < open ? open : close;
+            Debug.Log(
+                "The Last Beacon animation: "
+                + report.Note
+                + " Playback is fit to the action, so the hit is the active slice of that swing.");
             states[role] = state;
         }
 
@@ -399,6 +408,27 @@ namespace TheLastBeacon.EditorTools
             controller.AddParameter(CombatAnimationParameters.BlockPhase, AnimatorControllerParameterType.Int);
             controller.AddParameter(CombatAnimationParameters.HitReaction, AnimatorControllerParameterType.Trigger);
             controller.AddParameter(CombatAnimationParameters.JustLanded, AnimatorControllerParameterType.Trigger);
+            controller.AddParameter("SwingFit", AnimatorControllerParameterType.Float);
+        }
+
+        static bool ControllerIsStale(string path)
+        {
+            AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+            if (controller == null)
+            {
+                return true;
+            }
+
+            AnimatorControllerParameter[] parameters = controller.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i].name == "SwingFit")
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         static void WhenBool(
