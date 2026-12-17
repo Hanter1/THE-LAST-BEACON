@@ -33,12 +33,22 @@ namespace TheLastBeacon.Presentation.Animation
 
         public void OnAttackWindowOpened()
         {
+            TryOpenWindow();
+        }
+
+        /// <summary>
+        /// Opens the current swing when the actor can connect.
+        /// A frame that arrives before the active phase returns false so the
+        /// attack state can try again while the window is still due.
+        /// </summary>
+        public bool TryOpenWindow()
+        {
             if (!_ready || !_actor.CanConnectHits)
             {
-                return;
+                return false;
             }
 
-            _window.TryOpen(_actor.SwingId);
+            return _window.TryOpen(_actor.SwingId);
         }
 
         public void OnAttackWindowClosed()

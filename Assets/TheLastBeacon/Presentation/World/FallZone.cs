@@ -11,6 +11,7 @@ namespace TheLastBeacon.Presentation.World
     /// There is no wall on the cliff edge. Before a bonfire is lit the body
     /// returns to the level entrance. After that it returns to the lit marker.
     /// </summary>
+    [DefaultExecutionOrder(-100)]
     public sealed class FallZone : MonoBehaviour
     {
         [SerializeField]
@@ -70,18 +71,7 @@ namespace TheLastBeacon.Presentation.World
 
         Transform Resolve()
         {
-            if (_site == null || _site.UsesPlayerSpawn)
-            {
-                return _spawn;
-            }
-
-            BonfireMarker marker = BonfireMarker.Find(_site.BonfireId);
-            if (marker == null)
-            {
-                return _spawn;
-            }
-
-            return marker.transform;
+            return CheckpointPose.Resolve(_site, _spawn);
         }
 
         void OnDrawGizmos()

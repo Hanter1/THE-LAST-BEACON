@@ -21,6 +21,11 @@ namespace TheLastBeacon.Presentation.Player
             get { return _yaw; }
         }
 
+        public float LockMaxYawDegreesPerSecond
+        {
+            get { return _ready ? _settings.LockMaxYawDegreesPerSecond : 0f; }
+        }
+
         public void Initialize(ThirdPersonCameraSettings settings, float initialYaw)
         {
             if (settings == null)

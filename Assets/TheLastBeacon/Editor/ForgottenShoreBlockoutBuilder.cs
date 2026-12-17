@@ -115,7 +115,7 @@ namespace TheLastBeacon.EditorTools
             PlaceMesh(
                 combat,
                 "ArenaRing",
-                ForgottenShoreMeshes.Cylinder("ArenaRing", 7.4f, 7.4f, 0.04f, 24),
+                ForgottenShoreMeshes.Cylinder("ArenaRing", 12f, 12f, 0.04f, 24),
                 path,
                 Vector3.zero,
                 Quaternion.identity,
@@ -267,9 +267,9 @@ namespace TheLastBeacon.EditorTools
                 new Vector3(11f, 12f),
                 new Vector3(14f, 20f),
                 new Vector3(-4f, 28f),
-                new Vector3(18f, 28f),
+                new Vector3(15.56f, 37.25f),
                 new Vector3(24f, 40f),
-                new Vector3(38f, 30f)
+                new Vector3(42.73f, 34.73f)
             };
             for (int i = 0; i < stones.Length; i++)
             {
@@ -278,7 +278,10 @@ namespace TheLastBeacon.EditorTools
                     continue;
                 }
 
-                if (ForgottenShoreLayout.Ellipse(stones[i].x, stones[i].y, 30f, 22f, 11f, 11f) > 0.2f)
+                float combatX = stones[i].x - ForgottenShoreLayout.CombatCenter.x;
+                float combatZ = stones[i].y - ForgottenShoreLayout.CombatCenter.z;
+                float combatDistance = Mathf.Sqrt((combatX * combatX) + (combatZ * combatZ));
+                if (combatDistance < 16f)
                 {
                     continue;
                 }
@@ -405,6 +408,177 @@ namespace TheLastBeacon.EditorTools
             Vector3 eye = playerSpawn.position + (Vector3.up * 1.55f) - (playerSpawn.forward * 4.2f);
             cameraObject.transform.position = eye;
             cameraObject.transform.rotation = Quaternion.LookRotation(lookPoint - eye, Vector3.up);
+        }
+
+        /// <summary>
+        /// Opens the combat bowl in the baked cliff mesh. Vertices outside the bowl stay put,
+        /// so the descent, the plateau, and the east spire keep the heights already in the asset.
+        /// </summary>
+        public static void OpenCombatBowl()
+        {
+            Scene scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                throw new System.InvalidOperationException("Open ForgottenShore_Blockout before opening the combat bowl.");
+            }
+
+            if (EditorApplication.isPlaying)
+            {
+                throw new System.InvalidOperationException("Open the combat bowl in edit mode.");
+            }
+
+            const string cliffPath = "Assets/_Project/Art/ForgottenShore/Meshes/CliffSurface.asset";
+            Mesh cliff = AssetDatabase.LoadAssetAtPath<Mesh>(cliffPath);
+            if (cliff == null)
+            {
+                throw new System.InvalidOperationException("Cliff surface mesh is missing.");
+            }
+
+            Vector3[] vertices = cliff.vertices;
+            int moved = 0;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                float weight = ForgottenShoreLayout.CombatBowlWeight(vertices[i].x, vertices[i].z);
+                if (weight < 0.02f)
+                {
+                    continue;
+                }
+
+                float y = ForgottenShoreLayout.Height(vertices[i].x, vertices[i].z);
+                if (Mathf.Abs(y - vertices[i].y) < 0.02f)
+                {
+                    continue;
+                }
+
+                vertices[i].y = y;
+                moved++;
+            }
+
+            cliff.vertices = vertices;
+            cliff.RecalculateNormals();
+            cliff.RecalculateBounds();
+            EditorUtility.SetDirty(cliff);
+
+            const string ringPath = "Assets/_Project/Art/ForgottenShore/Meshes/ArenaRing.asset";
+            Mesh ring = AssetDatabase.LoadAssetAtPath<Mesh>(ringPath);
+            if (ring == null)
+            {
+                throw new System.InvalidOperationException("Arena ring mesh is missing.");
+            }
+
+            Mesh ringSource = ForgottenShoreMeshes.Cylinder("ArenaRing", 12f, 12f, 0.04f, 24);
+            ring.Clear();
+            ring.vertices = ringSource.vertices;
+            ring.uv = ringSource.uv;
+            ring.triangles = ringSource.triangles;
+            ring.RecalculateNormals();
+            ring.RecalculateBounds();
+            EditorUtility.SetDirty(ring);
+            Object.DestroyImmediate(ringSource);
+
+            GameObject cliffObject = GameObject.Find("CliffSurface");
+            if (cliffObject == null)
+            {
+                throw new System.InvalidOperationException("CliffSurface is not in the open scene.");
+            }
+
+            MeshCollider collider = cliffObject.GetComponent<MeshCollider>();
+            if (collider == null)
+            {
+                throw new System.InvalidOperationException("CliffSurface has no mesh collider.");
+            }
+
+            collider.sharedMesh = null;
+            collider.sharedMesh = cliff;
+
+            SeatRock("Outcrop_4", PushOffTheFloor(new Vector3(18f, 0f, 28f)));
+            SeatRock("Outcrop_6", PushOffTheFloor(new Vector3(38f, 0f, 30f)));
+            SeatOnBowl("Outcrop_2");
+            SeatOnBowl("Outcrop_5");
+            SeatOnBowl("Slab_0");
+            SeatOnBowl("Slab_1");
+            SeatOnBowl("Slab_2");
+            SeatOnBowl("Slab_East");
+
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("Opened the combat bowl. Cliff vertices moved: " + moved + ".");
+        }
+
+        static void SeatOnBowl(string name)
+        {
+            GameObject rock = GameObject.Find(name);
+            if (rock == null)
+            {
+                return;
+            }
+
+            Vector3 position = rock.transform.position;
+            if (ForgottenShoreLayout.CombatBowlWeight(position.x, position.z) < 0.05f)
+            {
+                return;
+            }
+
+            position.y = ForgottenShoreLayout.Height(position.x, position.z);
+            rock.transform.position = position;
+        }
+
+        static void SeatRock(string name, Vector3 position)
+        {
+            GameObject rock = GameObject.Find(name);
+            if (rock == null)
+            {
+                throw new System.InvalidOperationException(name + " is not in the open scene.");
+            }
+
+            rock.transform.position = position;
+        }
+
+        static Vector3 PushOffTheFloor(Vector3 current)
+        {
+            Vector3 center = ForgottenShoreLayout.CombatCenter;
+            Vector3 away = new Vector3(current.x - center.x, 0f, current.z - center.z);
+            if (away.sqrMagnitude < 0.01f)
+            {
+                away = Vector3.forward;
+            }
+
+            away.Normalize();
+            for (int turn = 0; turn < 12; turn++)
+            {
+                int step = (turn + 1) / 2;
+                float angle = step * 20f;
+                if ((turn % 2) == 1)
+                {
+                    angle = -angle;
+                }
+
+                Vector3 direction = Quaternion.Euler(0f, angle, 0f) * away;
+                for (float radius = 17f; radius <= 21f; radius += 0.5f)
+                {
+                    float x = center.x + (direction.x * radius);
+                    float z = center.z + (direction.z * radius);
+                    if (x < -14f || x > 45f || z < -14f || z > 66f)
+                    {
+                        continue;
+                    }
+
+                    if (ForgottenShoreLayout.DistanceToPath(x, z, out _) < 4.8f)
+                    {
+                        continue;
+                    }
+
+                    if (ForgottenShoreLayout.CombatBowlWeight(x, z) > 0.35f)
+                    {
+                        continue;
+                    }
+
+                    return new Vector3(x, ForgottenShoreLayout.Height(x, z), z);
+                }
+            }
+
+            throw new System.InvalidOperationException("No clear seat for a rock pushed off the combat floor.");
         }
 
         public static void ReplaceCliffMesh()

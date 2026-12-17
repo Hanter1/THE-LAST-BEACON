@@ -225,13 +225,22 @@ namespace TheLastBeacon.Presentation.Enemy
                 _agent.SetDestination(_anchor);
             }
 
-            Color tint = BodyColor();
+            bool flash = _brain.Mode == EnemyMode.Stunned || _brain.Mode == EnemyMode.Dead || _self.IsDead;
             for (int i = 0; i < _renderers.Length; i++)
             {
-                if (_renderers[i] != null && _renderers[i].GetComponentInParent<WeaponSocket>() == null)
+                Renderer renderer = _renderers[i];
+                if (renderer == null || renderer.GetComponentInParent<WeaponSocket>() != null)
                 {
-                    UrpTint.Apply(_renderers[i], _block, tint);
+                    continue;
                 }
+
+                if (!flash)
+                {
+                    renderer.SetPropertyBlock(null);
+                    continue;
+                }
+
+                UrpTint.Apply(renderer, _block, BodyColor());
             }
         }
 

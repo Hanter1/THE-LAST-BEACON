@@ -22,7 +22,7 @@ namespace TheLastBeacon.EditorTools
 
         const float PathHalfWidth = 2.8f;
         const float PathGap = 0.55f;
-        const float CombatRadius = 11f;
+        const float CombatRadius = 15.5f;
         const float PlinthRadius = 2.7f;
 
         readonly struct DressingRock

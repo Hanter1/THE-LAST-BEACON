@@ -1,0 +1,12 @@
+Fallen Guard source model, helmet, shoulder armor, and sword.
+
+Author: Quaternius
+Pack: Animated Knight Pack (July 2018)
+License: CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+https://quaternius.com/packs/knightcharacter.html
+https://opengameart.org/content/lowpoly-animated-knight
+
+The visible guard uses this pack's own Generic clips. They were authored
+for HumanArmature, including Palm.R. The separate mannequin clips are not
+applied to this mesh. This pack has no hit-reaction clip and no stun clip.
