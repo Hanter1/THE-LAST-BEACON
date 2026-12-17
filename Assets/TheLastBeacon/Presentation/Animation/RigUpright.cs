@@ -3,13 +3,13 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.Animation
 {
     /// <summary>
-    /// One correction after the first posed frame, then it stops.
-    /// Repeating the turn every frame twists a Z-up clip into a pile of limbs.
+    /// One correction when the rig is lying down, then it stops.
+    /// A standing import is left alone. Turning it to match the feet tipped the body.
     /// </summary>
     [DefaultExecutionOrder(10000)]
     public sealed class RigUpright : MonoBehaviour
     {
-        const float UprightDot = 0.85f;
+        const float UprightDot = 0.45f;
 
         Transform _head;
         Transform _footL;
@@ -47,22 +47,12 @@ namespace TheLastBeacon.Presentation.Animation
                 transform.rotation = Quaternion.FromToRotation(bodyUp, Vector3.up) * transform.rotation;
             }
 
-            Vector3 across = _footR.position - _footL.position;
-            across.y = 0f;
-            Vector3 parentForward = transform.parent.forward;
-            parentForward.y = 0f;
-            if (across.sqrMagnitude > 0.0001f && parentForward.sqrMagnitude > 0.0001f)
-            {
-                Vector3 facing = Vector3.Cross(Vector3.up, across.normalized);
-                if (facing.sqrMagnitude > 0.0001f
-                    && Vector3.Dot(facing.normalized, parentForward.normalized) < 0.5f)
-                {
-                    transform.rotation = Quaternion.FromToRotation(facing, parentForward.normalized) * transform.rotation;
-                }
-            }
-
             float lowest = Mathf.Min(_footL.position.y, _footR.position.y);
-            transform.position += Vector3.up * (transform.parent.position.y - lowest);
+            float lift = transform.parent.position.y - lowest;
+            if (lift > 0.05f)
+            {
+                transform.position += Vector3.up * lift;
+            }
         }
 
         bool ResolveBones()

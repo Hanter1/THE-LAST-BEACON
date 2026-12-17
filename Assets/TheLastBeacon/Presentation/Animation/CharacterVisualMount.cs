@@ -97,7 +97,9 @@ namespace TheLastBeacon.Presentation.Animation
             }
 
             receiver.Initialize(window, actor);
-            _socket = animator.gameObject.AddComponent<WeaponSocket>();
+            var socketObject = new GameObject("WeaponSocket");
+            socketObject.transform.SetParent(pivot.transform, false);
+            _socket = socketObject.AddComponent<WeaponSocket>();
             _socket.Attach(animator, configuration, transform);
             HasModel = true;
         }
