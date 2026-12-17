@@ -110,7 +110,7 @@ The Quaternius packs are CC0. The non-root-motion Unity FBX files are in `Assets
 
 Clips whose length does not match an action are still connected when the active window fits inside the clip. `AttackTimingCheck` records the difference. Slots with no suitable clip stay empty: block start, block end, dodge back, dodge left, dodge right, and stunned. The forward dodge uses `Roll` for every direction. There is no second clip pretending to be a side dodge. The state plays `Roll` to the end before it returns to locomotion. Leaving as soon as the dodge action ended froze the body on the ground, because the get-up is in the last part of that clip. The sword in the hand is a scaled cube named `PracticeBlade`, parented to `hand_r`. `WeaponGrip` can swap that placeholder. No authored sword mesh is in the repository.
 
-`CharacterAnimationBuilder` imports the FBX files as Generic and creates the animator controllers. A Humanoid muscle retarget on this skeleton tore the mesh apart, so the clips stay on the authored bones. This environment has no Editor, so those controllers are not in the tree yet and the model has not been seen in a Game view.
+`CharacterAnimationBuilder` imports the FBX files as Generic and creates the animator controllers when the Editor loads. A Humanoid muscle retarget on this skeleton tore the mesh apart, so the clips stay on the authored bones. The generated controllers are not committed. A Play session on Unity 6.3 watched both mannequins standing, with the practice blade in the right hand.
 
 ## D18. Stamina has one implementation
 
@@ -118,4 +118,4 @@ Clips whose length does not match an action are still connected when the active 
 
 ## D14. The static check did not change gameplay
 
-A read of the assemblies and the combat path found no cycle, no unread LightAttack, HeavyAttack, Dodge, or Block on the player, no second `TryMarkTarget` success for the same id in one swing, and no `UnityEngine` reference in Domain or Application. Those paths stayed as they were. Camera feel, device input, the NavMesh bake, and Play Mode were not run. Proving them needs Unity `6000.3.30f1`.
+A read of the assemblies and the combat path found no cycle, no unread LightAttack, HeavyAttack, Dodge, or Block on the player, no second `TryMarkTarget` success for the same id in one swing, and no `UnityEngine` reference in Domain or Application. Those paths stayed as they were. That read did not itself run the camera, device input, the NavMesh, or Play Mode. A later Play session on Unity 6.3 watched them. The Unity Test Runner and `Prototype_Arena.unity` are still open.
