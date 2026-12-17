@@ -97,7 +97,7 @@ namespace TheLastBeacon.EditorTools
             PlaceMesh(
                 coastalPath,
                 "PathRibbon",
-                ForgottenShoreMeshes.PathRibbon("PathRibbon", 1.7f, 0.045f),
+                ForgottenShoreMeshes.PathRibbon("PathRibbon", 1.55f, 0.04f),
                 path,
                 Vector3.zero,
                 Quaternion.identity,
@@ -224,7 +224,9 @@ namespace TheLastBeacon.EditorTools
                 {
                     float angle = side * 90f;
                     Quaternion rotation = Quaternion.Euler(0f, angle, 0f);
-                    Vector3 outward = rotation * Vector3.forward * 2.55f;
+                    float shaftT = Mathf.Clamp01((height - 1.6f) / 28f);
+                    float radius = Mathf.Lerp(3.3f, 2.35f, shaftT);
+                    Vector3 outward = rotation * Vector3.forward * radius;
                     PlaceMesh(
                         lighthouse,
                         "Window_" + tier + "_" + side,
@@ -327,10 +329,13 @@ namespace TheLastBeacon.EditorTools
 
         static void BuildRuins(Transform ruins, Material ruin)
         {
-            Vector3 origin = ForgottenShoreLayout.Surface(-8.2f, 6.5f, 0f);
-            PlaceMesh(ruins, "Wall_A", ForgottenShoreMeshes.Box("Wall_A", new Vector3(3.4f, 1.8f, 0.45f)), ruin, origin, Quaternion.Euler(0f, 18f, 0f), true, true);
-            PlaceMesh(ruins, "Wall_B", ForgottenShoreMeshes.Box("Wall_B", new Vector3(2.2f, 1.1f, 0.4f)), ruin, origin + new Vector3(2.4f, 0f, 1.6f), Quaternion.Euler(0f, 70f, 8f), true, true);
-            PlaceMesh(ruins, "Wall_C", ForgottenShoreMeshes.Box("Wall_C", new Vector3(1.4f, 0.7f, 0.5f)), ruin, origin + new Vector3(-1.6f, 0f, 1.8f), Quaternion.Euler(12f, -20f, 0f), true, true);
+            // West of the bonfire, inside the flat top. The old spot sat on the
+            // plateau lip, so the walls hung over the drop.
+            const float x = -5.2f;
+            const float z = 3.2f;
+            PlaceMesh(ruins, "Wall_A", ForgottenShoreMeshes.Box("Wall_A", new Vector3(3.4f, 1.8f, 0.45f)), ruin, ForgottenShoreLayout.Surface(x, z, 0f), Quaternion.Euler(0f, 18f, 0f), true, true);
+            PlaceMesh(ruins, "Wall_B", ForgottenShoreMeshes.Box("Wall_B", new Vector3(2.2f, 1.1f, 0.4f)), ruin, ForgottenShoreLayout.Surface(x + 2.4f, z + 1.6f, 0f), Quaternion.Euler(0f, 70f, 0f), true, true);
+            PlaceMesh(ruins, "Wall_C", ForgottenShoreMeshes.Box("Wall_C", new Vector3(1.4f, 0.7f, 0.5f)), ruin, ForgottenShoreLayout.Surface(x - 1.6f, z + 1.8f, 0f), Quaternion.Euler(0f, -20f, 0f), true, true);
         }
 
         static Transform BuildBonfire(Transform gameplay, Material stone, Material wood, Material flame)
@@ -568,6 +573,253 @@ namespace TheLastBeacon.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Debug.Log("Seated the east plinth. Cliff vertices moved: " + moved + ".");
+        }
+
+        /// <summary>
+        /// Rewrites the plateau exit so the path grade is walkable. Vertices whose height
+        /// does not change, including the combat bowl and the eastern plinth, stay put.
+        /// </summary>
+        public static void EasePlateauApproach()
+        {
+            Scene scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                throw new System.InvalidOperationException("Open ForgottenShore_Blockout before easing the plateau approach.");
+            }
+
+            if (EditorApplication.isPlaying)
+            {
+                throw new System.InvalidOperationException("Ease the plateau approach in edit mode.");
+            }
+
+            int cliffMoved = ReseatHeights(MeshFolder + "/CliffSurface.asset", 0f, true);
+            int ribbonMoved = ReseatHeights(MeshFolder + "/PathRibbon.asset", 0.045f, false);
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("Eased the plateau approach. Cliff vertices: " + cliffMoved + ", path vertices: " + ribbonMoved + ".");
+        }
+
+        /// <summary>
+        /// Lays the gravel strip on the ground, moves the ruin walls off the plateau lip,
+        /// and seats the lighthouse windows on the shaft. The combat bowl is not rebuilt.
+        /// </summary>
+        public static void TidyBlockoutDressing()
+        {
+            Scene scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                throw new System.InvalidOperationException("Open ForgottenShore_Blockout before tidying the blockout.");
+            }
+
+            if (EditorApplication.isPlaying)
+            {
+                throw new System.InvalidOperationException("Tidy the blockout in edit mode.");
+            }
+
+            ReplaceMesh(MeshFolder + "/PathRibbon.asset", ForgottenShoreMeshes.PathRibbon("PathRibbon", 1.7f, 0.03f));
+            SeatRuinWalls();
+            SeatLighthouseWindows();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("Tidied the shore blockout.");
+        }
+
+        /// <summary>
+        /// Cuts a level tread into the cliff along the path and lays the gravel on that tread.
+        /// Vertices in the combat bowl are left alone.
+        /// </summary>
+        public static void LayPathCorridor()
+        {
+            Scene scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                throw new System.InvalidOperationException("Open ForgottenShore_Blockout before laying the path.");
+            }
+
+            if (EditorApplication.isPlaying)
+            {
+                throw new System.InvalidOperationException("Lay the path in edit mode.");
+            }
+
+            const string cliffPath = MeshFolder + "/CliffSurface.asset";
+            Mesh cliff = AssetDatabase.LoadAssetAtPath<Mesh>(cliffPath);
+            if (cliff == null)
+            {
+                throw new System.InvalidOperationException("Cliff surface mesh is missing.");
+            }
+
+            Vector3[] vertices = cliff.vertices;
+            int moved = 0;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                float distance = ForgottenShoreLayout.DistanceToPath(vertices[i].x, vertices[i].z, out _);
+                if (distance > 5.8f || ForgottenShoreLayout.CombatBowlWeight(vertices[i].x, vertices[i].z) > 0.12f)
+                {
+                    continue;
+                }
+
+                float y = ForgottenShoreLayout.Height(vertices[i].x, vertices[i].z);
+                if (Mathf.Abs(y - vertices[i].y) < 0.02f)
+                {
+                    continue;
+                }
+
+                vertices[i].y = y;
+                moved++;
+            }
+
+            cliff.vertices = vertices;
+            cliff.RecalculateNormals();
+            cliff.RecalculateBounds();
+            EditorUtility.SetDirty(cliff);
+
+            GameObject cliffObject = GameObject.Find("CliffSurface");
+            if (cliffObject == null)
+            {
+                throw new System.InvalidOperationException("CliffSurface is not in the open scene.");
+            }
+
+            MeshCollider collider = cliffObject.GetComponent<MeshCollider>();
+            if (collider == null)
+            {
+                throw new System.InvalidOperationException("CliffSurface has no mesh collider.");
+            }
+
+            collider.sharedMesh = null;
+            collider.sharedMesh = cliff;
+            ReplaceMesh(MeshFolder + "/PathRibbon.asset", ForgottenShoreMeshes.PathRibbon("PathRibbon", 1.55f, 0.04f));
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("Laid the path corridor. Cliff vertices moved: " + moved + ".");
+        }
+
+        static void ReplaceMesh(string assetPath, Mesh source)
+        {
+            Mesh target = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            if (target == null)
+            {
+                throw new System.InvalidOperationException("Mesh is missing: " + assetPath);
+            }
+
+            target.Clear();
+            target.vertices = source.vertices;
+            target.uv = source.uv;
+            target.triangles = source.triangles;
+            target.RecalculateNormals();
+            target.RecalculateBounds();
+            EditorUtility.SetDirty(target);
+            Object.DestroyImmediate(source);
+        }
+
+        static void SeatRuinWalls()
+        {
+            PlaceWall("Wall_A", -5.2f, 3.2f, 18f);
+            PlaceWall("Wall_B", -2.8f, 4.8f, 70f);
+            PlaceWall("Wall_C", -6.8f, 5.0f, -20f);
+        }
+
+        static void PlaceWall(string name, float x, float z, float yaw)
+        {
+            GameObject wall = GameObject.Find(name);
+            if (wall == null)
+            {
+                throw new System.InvalidOperationException(name + " is missing from the shore scene.");
+            }
+
+            wall.transform.position = ForgottenShoreLayout.Surface(x, z, 0f);
+            wall.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        }
+
+        static void SeatLighthouseWindows()
+        {
+            GameObject lighthouse = GameObject.Find("Lighthouse");
+            if (lighthouse == null)
+            {
+                throw new System.InvalidOperationException("Lighthouse is missing from the shore scene.");
+            }
+
+            int seated = 0;
+            foreach (Transform child in lighthouse.transform)
+            {
+                if (!child.name.StartsWith("Window_"))
+                {
+                    continue;
+                }
+
+                Vector3 local = child.localPosition;
+                Vector3 flat = new Vector3(local.x, 0f, local.z);
+                if (flat.sqrMagnitude < 0.01f)
+                {
+                    continue;
+                }
+
+                float shaftT = Mathf.Clamp01((local.y - 1.6f) / 28f);
+                float radius = Mathf.Lerp(3.3f, 2.35f, shaftT);
+                flat = flat.normalized * radius;
+                child.localPosition = new Vector3(flat.x, local.y, flat.z);
+                seated++;
+            }
+
+            if (seated != 12)
+            {
+                throw new System.InvalidOperationException("Expected 12 lighthouse windows, found " + seated + ".");
+            }
+        }
+
+        static int ReseatHeights(string assetPath, float lift, bool refreshCollider)
+        {
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            if (mesh == null)
+            {
+                throw new System.InvalidOperationException("Mesh is missing: " + assetPath);
+            }
+
+            Vector3[] vertices = mesh.vertices;
+            int moved = 0;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                if (ForgottenShoreLayout.CombatBowlWeight(vertices[i].x, vertices[i].z) > 0.02f)
+                {
+                    continue;
+                }
+
+                float y = ForgottenShoreLayout.Height(vertices[i].x, vertices[i].z) + lift;
+                if (Mathf.Abs(y - vertices[i].y) < 0.02f)
+                {
+                    continue;
+                }
+
+                vertices[i].y = y;
+                moved++;
+            }
+
+            mesh.vertices = vertices;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            if (!refreshCollider)
+            {
+                return moved;
+            }
+
+            GameObject cliffObject = GameObject.Find("CliffSurface");
+            if (cliffObject == null)
+            {
+                throw new System.InvalidOperationException("CliffSurface is not in the open scene.");
+            }
+
+            MeshCollider collider = cliffObject.GetComponent<MeshCollider>();
+            if (collider == null)
+            {
+                throw new System.InvalidOperationException("CliffSurface has no mesh collider.");
+            }
+
+            collider.sharedMesh = null;
+            collider.sharedMesh = mesh;
+            return moved;
         }
 
         static void SeatOnBowl(string name)

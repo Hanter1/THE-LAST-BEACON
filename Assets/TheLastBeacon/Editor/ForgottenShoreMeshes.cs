@@ -60,35 +60,90 @@ namespace TheLastBeacon.EditorTools
 
         public static Mesh PathRibbon(string name, float halfWidth, float lift)
         {
-            int segments = (ForgottenShoreLayout.Path.Length - 1) * 8;
-            var vertices = new Vector3[(segments + 1) * 2];
-            var uvs = new Vector2[vertices.Length];
-            for (int i = 0; i <= segments; i++)
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var triangles = new System.Collections.Generic.List<int>();
+            const int steps = 16;
+            int previousLeft = -1;
+            int previousRight = -1;
+            for (int segment = 0; segment < ForgottenShoreLayout.Path.Length - 1; segment++)
             {
-                float u = i / (float)segments;
-                SamplePath(u, out Vector3 center, out Vector3 tangent);
-                Vector3 side = Vector3.Cross(Vector3.up, tangent).normalized * halfWidth;
-                float y = ForgottenShoreLayout.Height(center.x, center.z) + lift;
-                vertices[i * 2] = new Vector3(center.x - side.x, y, center.z - side.z);
-                vertices[(i * 2) + 1] = new Vector3(center.x + side.x, y, center.z + side.z);
-                uvs[i * 2] = new Vector2(0f, u);
-                uvs[(i * 2) + 1] = new Vector2(1f, u);
+                Vector3 a = ForgottenShoreLayout.Path[segment];
+                Vector3 b = ForgottenShoreLayout.Path[segment + 1];
+                Vector3 tangent = b - a;
+                tangent.y = 0f;
+                if (tangent.sqrMagnitude < 0.0001f)
+                {
+                    continue;
+                }
+
+                tangent.Normalize();
+                Vector3 side = Vector3.Cross(Vector3.up, tangent) * halfWidth;
+                int firstLeft = -1;
+                int firstRight = -1;
+                for (int step = 0; step <= steps; step++)
+                {
+                    float t = step / (float)steps;
+                    Vector3 center = Vector3.Lerp(a, b, t);
+                    float y = ForgottenShoreLayout.Height(center.x, center.z) + lift;
+                    int left = vertices.Count;
+                    vertices.Add(new Vector3(center.x - side.x, y, center.z - side.z));
+                    int right = vertices.Count;
+                    vertices.Add(new Vector3(center.x + side.x, y, center.z + side.z));
+                    uvs.Add(new Vector2(0f, t));
+                    uvs.Add(new Vector2(1f, t));
+                    if (step == 0)
+                    {
+                        firstLeft = left;
+                        firstRight = right;
+                    }
+
+                    if (step > 0)
+                    {
+                        int v = left - 2;
+                        AddUpwardTriangle(vertices, triangles, v, v + 2, v + 1);
+                        AddUpwardTriangle(vertices, triangles, v + 1, v + 2, v + 3);
+                    }
+                }
+
+                int endLeft = vertices.Count - 2;
+                int endRight = vertices.Count - 1;
+                if (previousLeft >= 0)
+                {
+                    int center = vertices.Count;
+                    Vector3 joint = a;
+                    joint.y = ForgottenShoreLayout.Height(joint.x, joint.z) + lift;
+                    vertices.Add(joint);
+                    uvs.Add(new Vector2(0.5f, 0f));
+                    AddUpwardTriangle(vertices, triangles, center, previousLeft, firstLeft);
+                    AddUpwardTriangle(vertices, triangles, center, firstRight, previousRight);
+                }
+
+                previousLeft = endLeft;
+                previousRight = endRight;
             }
 
-            var triangles = new int[segments * 6];
-            int t = 0;
-            for (int i = 0; i < segments; i++)
+            return FinishGround(name, vertices.ToArray(), triangles.ToArray(), uvs.ToArray());
+        }
+
+        static void AddUpwardTriangle(System.Collections.Generic.List<Vector3> vertices, System.Collections.Generic.List<int> triangles, int a, int b, int c)
+        {
+            Vector3 edge = Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
+            if (edge.magnitude < 0.05f)
             {
-                int v = i * 2;
-                triangles[t++] = v;
-                triangles[t++] = v + 2;
-                triangles[t++] = v + 1;
-                triangles[t++] = v + 1;
-                triangles[t++] = v + 2;
-                triangles[t++] = v + 3;
+                return;
             }
 
-            return FinishGround(name, vertices, triangles, uvs);
+            if (edge.y < 0f)
+            {
+                int swap = b;
+                b = c;
+                c = swap;
+            }
+
+            triangles.Add(a);
+            triangles.Add(b);
+            triangles.Add(c);
         }
 
         public static Mesh Cylinder(string name, float radiusBottom, float radiusTop, float height, int sides)

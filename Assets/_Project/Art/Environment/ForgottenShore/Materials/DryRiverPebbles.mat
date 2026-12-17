@@ -31,15 +31,23 @@ Material:
         m_Texture: {fileID: 2800000, guid: 25ae2c501d3d12240b1e6f6b0848939c, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _RoughMap:
         m_Texture: {fileID: 2800000, guid: f986b92f13ec262488a6925d180ae76c, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _DetailStrength: 0
+    - _EdgeTileMetres: 4.6
+    - _EdgeWidth: 0
     - _NormalScale: 1
-    - _TileMetres: 2
+    - _TileMetres: 1.35
     m_Colors:
-    - _BaseColor: {r: 0.55, g: 0.56, b: 0.54, a: 1}
+    - _BaseColor: {r: 0.56, g: 0.54, b: 0.5, a: 1}
+    - _EdgeTint: {r: 0.7, g: 0.72, b: 0.74, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

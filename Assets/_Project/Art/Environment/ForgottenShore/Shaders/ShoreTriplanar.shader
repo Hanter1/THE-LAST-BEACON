@@ -8,6 +8,11 @@ Shader "TheLastBeacon/ShoreTriplanar"
         _BaseColor ("Tint", Color) = (0.72, 0.74, 0.76, 1)
         _TileMetres ("Metres Per Tile", Float) = 1.8
         _NormalScale ("Normal Scale", Range(0, 2)) = 1
+        _DetailMap ("Detail Albedo", 2D) = "white" {}
+        _DetailStrength ("Detail Blend", Range(0, 1)) = 0
+        _EdgeWidth ("Edge Blend", Range(0, 0.5)) = 0
+        _EdgeTileMetres ("Edge Tile Metres", Float) = 4.6
+        _EdgeTint ("Edge Tint", Color) = (0.7, 0.72, 0.74, 1)
     }
 
     SubShader
@@ -43,17 +48,24 @@ Shader "TheLastBeacon/ShoreTriplanar"
             SAMPLER(sampler_BumpMap);
             TEXTURE2D(_RoughMap);
             SAMPLER(sampler_RoughMap);
+            TEXTURE2D(_DetailMap);
+            SAMPLER(sampler_DetailMap);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseColor;
+                float4 _EdgeTint;
                 float _TileMetres;
                 float _NormalScale;
+                float _DetailStrength;
+                float _EdgeWidth;
+                float _EdgeTileMetres;
             CBUFFER_END
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
             };
 
             struct Varyings
@@ -62,6 +74,7 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float fogFactor : TEXCOORD2;
+                float2 uv : TEXCOORD3;
             };
 
             float3 BlendWeights(float3 normalWS)
@@ -71,9 +84,9 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 return weights / (weights.x + weights.y + weights.z);
             }
 
-            float4 SampleTriplanar(TEXTURE2D_PARAM(tex, samp), float3 positionWS, float3 weights)
+            float4 SampleTriplanar(TEXTURE2D_PARAM(tex, samp), float3 positionWS, float3 weights, float tileMetres)
             {
-                float scale = 1.0 / max(_TileMetres, 0.05);
+                float scale = 1.0 / max(tileMetres, 0.05);
                 float4 x = SAMPLE_TEXTURE2D(tex, samp, positionWS.zy * scale);
                 float4 y = SAMPLE_TEXTURE2D(tex, samp, positionWS.xz * scale);
                 float4 z = SAMPLE_TEXTURE2D(tex, samp, positionWS.xy * scale);
@@ -100,6 +113,7 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 output.positionWS = position.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.fogFactor = ComputeFogFactor(position.positionCS.z);
+                output.uv = input.uv;
                 return output;
             }
 
@@ -108,8 +122,29 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 float3 meshNormal = normalize(input.normalWS);
                 float3 weights = BlendWeights(meshNormal);
                 float3 normalWS = SampleTriplanarNormal(input.positionWS, meshNormal, weights);
-                float3 albedo = SampleTriplanar(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), input.positionWS, weights).rgb * _BaseColor.rgb;
-                float roughness = SampleTriplanar(TEXTURE2D_ARGS(_RoughMap, sampler_RoughMap), input.positionWS, weights).r;
+                float3 albedo = SampleTriplanar(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), input.positionWS, weights, _TileMetres).rgb * _BaseColor.rgb;
+                float patch = sin(input.positionWS.x * 0.041) * sin(input.positionWS.z * 0.033);
+                patch = patch * 0.5 + 0.5;
+                albedo *= lerp(0.86, 1.08, patch);
+                if (_DetailStrength > 0.001)
+                {
+                    float3 detail = SampleTriplanar(TEXTURE2D_ARGS(_DetailMap, sampler_DetailMap), input.positionWS, weights, max(_TileMetres * 1.65, 0.05)).rgb * _BaseColor.rgb;
+                    float mix = sin(input.positionWS.x * 0.09 + 1.7) * sin(input.positionWS.z * 0.07);
+                    mix = saturate(mix * 0.5 + 0.5);
+                    albedo = lerp(albedo, detail, mix * _DetailStrength);
+                }
+
+                if (_EdgeWidth > 0.001)
+                {
+                    float side = min(input.uv.x, 1.0 - input.uv.x);
+                    float edge = smoothstep(0.0, _EdgeWidth, side);
+                    float3 shore = SampleTriplanar(TEXTURE2D_ARGS(_DetailMap, sampler_DetailMap), input.positionWS, weights, max(_EdgeTileMetres, 0.05)).rgb * _EdgeTint.rgb;
+                    float shorePatch = sin(input.positionWS.x * 0.041) * sin(input.positionWS.z * 0.033);
+                    shorePatch = shorePatch * 0.5 + 0.5;
+                    shore *= lerp(0.86, 1.08, shorePatch);
+                    albedo = lerp(shore, albedo, edge);
+                }
+                float roughness = SampleTriplanar(TEXTURE2D_ARGS(_RoughMap, sampler_RoughMap), input.positionWS, weights, _TileMetres).r;
                 float smoothness = saturate(1.0 - roughness);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);

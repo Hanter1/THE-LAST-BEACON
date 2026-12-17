@@ -74,7 +74,37 @@ namespace TheLastBeacon.EditorTools
             sum += SampleAwayFromRim(x - 1.6f, z, center);
             sum += SampleAwayFromRim(x, z + 1.6f, center);
             sum += SampleAwayFromRim(x, z - 1.6f, center);
-            return SeatEasternPlinth(x, z, sum / 5f);
+            float smoothed = SeatEasternPlinth(x, z, sum / 5f);
+            return LayPathTread(smoothed, x, z);
+        }
+
+        /// <summary>
+        /// The gravel used to be a strip draped over the raw hill, so it twisted,
+        /// crossed itself, and left holes. The tread is the authored path grade:
+        /// flat across, then a short bank back into the hill. The combat bowl stays.
+        /// </summary>
+        public static float LayPathTread(float ground, float x, float z)
+        {
+            if (CombatBowlWeight(x, z) > 0.12f)
+            {
+                return ground;
+            }
+
+            float distance = DistanceToPath(x, z, out float pathHeight);
+            const float flat = 2.2f;
+            const float bank = 5.6f;
+            if (distance >= bank)
+            {
+                return ground;
+            }
+
+            float influence = 1f;
+            if (distance > flat)
+            {
+                influence = 1f - ((distance - flat) / (bank - flat));
+            }
+
+            return Mathf.Lerp(ground, pathHeight, influence);
         }
 
         /// <summary>
@@ -132,8 +162,11 @@ namespace TheLastBeacon.EditorTools
             float noise = Fbm(x * 0.045f, z * 0.045f);
             float height = macro + ((noise - 0.5f) * 3.2f);
             height = Mathf.Lerp(height, pathHeight, pathWeight);
-            height = Mathf.Lerp(height, 22f, plateau);
+            height = Mathf.Lerp(height, 22f, EasePlateauExit(plateau, x, z));
             height = ApplyCombatBowl(height, x, z, pathWeight, pathHeight);
+            // After the bowl restore. That restore follows whichever segment is nearest,
+            // and the next segment was folding this exit back into a face near 40°.
+            height = HoldExitGrade(height, x, z);
 
             height = ApplyRim(height, Mathf.InverseLerp(-16.75f, -18f, x));
             height = ApplyRim(height, Mathf.InverseLerp(47f, 48.25f, x));
@@ -194,6 +227,92 @@ namespace TheLastBeacon.EditorTools
             }
 
             return bowl;
+        }
+
+        /// <summary>
+        /// The path leaves the y=22 top on a 26° grade. The plateau cap used to hold
+        /// that grade at 22 and drop it inside the ellipse rim, and the last face
+        /// was about 55°. A 45° controller cannot walk that. On the exit segment
+        /// the grade wins; the flat top stays, because the segment still starts at 22.
+        /// </summary>
+        static float EasePlateauExit(float plateau, float x, float z)
+        {
+            if (plateau <= 0f || !OnExitApproach(x, z, out float distance, out _))
+            {
+                return plateau;
+            }
+
+            // The ribbon is 1.7 m wide and the heightfield smooths across 1.6 m.
+            // Keep the path grade past both, then ease back to the plateau.
+            float shoulder = 1f;
+            if (distance > 4.5f)
+            {
+                shoulder = 1f - ((distance - 4.5f) / 7.5f);
+            }
+
+            return plateau * (1f - shoulder);
+        }
+
+        /// <summary>
+        /// The next path segment passes the exit and is lower. A 1.6 m smooth sample
+        /// was falling onto it and folding the last walkable metres into a 43° face.
+        /// Inside the exit corridor the ground stays on the exit grade.
+        /// </summary>
+        static float HoldExitGrade(float height, float x, float z)
+        {
+            if (!OnExitApproach(x, z, out float distance, out float exitHeight))
+            {
+                return height;
+            }
+
+            float keep = 1f;
+            if (distance > 4.2f)
+            {
+                keep = 1f - ((distance - 4.2f) / 3.3f);
+            }
+
+            return Mathf.Lerp(height, exitHeight, Mathf.Clamp01(keep));
+        }
+
+        static bool OnExitApproach(float x, float z, out float distance, out float exitHeight)
+        {
+            distance = 0f;
+            exitHeight = 22f;
+            if (z < 7.5f || CombatBowlWeight(x, z) > 0.02f)
+            {
+                return false;
+            }
+
+            distance = DistanceToSegment(Path[1], Path[2], x, z, out exitHeight);
+            return distance <= 12f && exitHeight < 22f;
+        }
+
+        static float DistanceToSegment(Vector3 a, Vector3 b, float x, float z, out float pathHeight)
+        {
+            float abx = b.x - a.x;
+            float abz = b.z - a.z;
+            float lengthSquared = (abx * abx) + (abz * abz);
+            float t = 0f;
+            if (lengthSquared > 0.0001f)
+            {
+                t = (((x - a.x) * abx) + ((z - a.z) * abz)) / lengthSquared;
+                if (t < 0f)
+                {
+                    t = 0f;
+                }
+
+                if (t > 1f)
+                {
+                    t = 1f;
+                }
+            }
+
+            float px = a.x + (abx * t);
+            float pz = a.z + (abz * t);
+            float dx = x - px;
+            float dz = z - pz;
+            pathHeight = Mathf.Lerp(a.y, b.y, t);
+            return Mathf.Sqrt((dx * dx) + (dz * dz));
         }
 
         /// <summary>
