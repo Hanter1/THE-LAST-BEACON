@@ -28,5 +28,10 @@ namespace TheLastBeacon.Application.Input
         /// True on the frame the lock-on control goes down. Middle mouse.
         /// </summary>
         bool LockOnPressed { get; }
+
+        /// <summary>
+        /// True on the frame the interact control goes down. E, beside a bonfire.
+        /// </summary>
+        bool InteractPressed { get; }
     }
 }

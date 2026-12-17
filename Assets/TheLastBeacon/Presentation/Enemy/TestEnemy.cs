@@ -24,12 +24,24 @@ namespace TheLastBeacon.Presentation.Enemy
         Renderer[] _renderers;
         MaterialPropertyBlock _block;
         Vector3 _anchor;
+        Quaternion _homeRotation;
         float _anchorRadius;
         bool _ready;
+        bool _restoring;
 
         public EnemyBrain Brain
         {
             get { return _brain; }
+        }
+
+        public int EncounterId
+        {
+            get { return _self.Id; }
+        }
+
+        public Vector3 HomePosition
+        {
+            get { return _anchor; }
         }
 
         public void Initialize(
@@ -91,10 +103,65 @@ namespace TheLastBeacon.Presentation.Enemy
             _renderers = GetComponentsInChildren<Renderer>(true);
             _block = new MaterialPropertyBlock();
             _anchor = transform.position;
+            _homeRotation = transform.rotation;
             _anchorRadius = anchorRadius;
             _animation = GetComponent<CombatAnimationDriver>();
             _feedback = GetComponent<CombatFeedback>();
             _ready = true;
+        }
+
+        /// <summary>
+        /// Health, the swing, and the brain return to the start of the level.
+        /// The agent is warped to the spawn it was given and turned to that yaw.
+        /// A second call from inside this one returns without moving the body again.
+        /// </summary>
+        public void RestoreAfterRest()
+        {
+            if (!_ready || _restoring)
+            {
+                return;
+            }
+
+            _restoring = true;
+            try
+            {
+                _brain.RestoreToStart();
+                PlaceAtHome();
+                if (_animation != null)
+                {
+                    _animation.Present(0f, true, false);
+                }
+            }
+            finally
+            {
+                _restoring = false;
+            }
+        }
+
+        void PlaceAtHome()
+        {
+            if (!_agent.enabled)
+            {
+                _agent.enabled = true;
+            }
+
+            _agent.isStopped = true;
+            _agent.ResetPath();
+            Vector3 home = _anchor;
+            NavMeshHit sampled;
+            if (NavMesh.SamplePosition(_anchor, out sampled, 2f, NavMesh.AllAreas))
+            {
+                home = sampled.position;
+            }
+
+            if (!_agent.Warp(home))
+            {
+                transform.position = home;
+            }
+
+            transform.rotation = _homeRotation;
+            _agent.updateRotation = false;
+            _agent.velocity = Vector3.zero;
         }
 
         void Update()

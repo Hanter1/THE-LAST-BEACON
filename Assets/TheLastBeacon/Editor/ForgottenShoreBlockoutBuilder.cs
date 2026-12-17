@@ -1,0 +1,575 @@
+using System.IO;
+using TheLastBeacon.Presentation.Composition;
+using TheLastBeacon.Presentation.World;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+
+namespace TheLastBeacon.EditorTools
+{
+    /// <summary>
+    /// Writes the Forgotten Shore greybox once. Play does not rebuild this geometry.
+    /// Prototype_Arena is not opened and is not overwritten.
+    /// </summary>
+    public static class ForgottenShoreBlockoutBuilder
+    {
+        const string ScenePath = "Assets/_Project/Scenes/Levels/ForgottenShore_Blockout.unity";
+        const string MeshFolder = "Assets/_Project/Art/ForgottenShore/Meshes";
+        const string MaterialFolder = "Assets/_Project/Art/ForgottenShore/Materials";
+
+        [MenuItem("The Last Beacon/Build Forgotten Shore Blockout")]
+        public static void Build()
+        {
+            Scene active = EditorSceneManager.GetActiveScene();
+            if (active.isDirty)
+            {
+                throw new System.InvalidOperationException(
+                    "The open scene has unsaved changes (" + active.path + "). Save it before building Forgotten Shore.");
+            }
+
+            EnsureFolder("Assets/_Project");
+            EnsureFolder("Assets/_Project/Scenes");
+            EnsureFolder("Assets/_Project/Scenes/Levels");
+            EnsureFolder("Assets/_Project/Art");
+            EnsureFolder("Assets/_Project/Art/ForgottenShore");
+            if (AssetDatabase.IsValidFolder(MeshFolder))
+            {
+                AssetDatabase.DeleteAsset(MeshFolder);
+            }
+
+            if (AssetDatabase.IsValidFolder(MaterialFolder))
+            {
+                AssetDatabase.DeleteAsset(MaterialFolder);
+            }
+
+            EnsureFolder(MeshFolder);
+            EnsureFolder(MaterialFolder);
+
+            Material cliff = SaveMaterial("Cliff", new Color(0.38f, 0.40f, 0.43f), 0.08f, Color.black);
+            Material path = SaveMaterial("Path", new Color(0.32f, 0.33f, 0.35f), 0.05f, Color.black);
+            Material rock = SaveMaterial("Rock", new Color(0.30f, 0.31f, 0.33f), 0.06f, Color.black);
+            Material tower = SaveMaterial("Tower", new Color(0.46f, 0.47f, 0.49f), 0.14f, Color.black);
+            Material window = SaveMaterial("Window", new Color(0.05f, 0.06f, 0.07f), 0.4f, Color.black);
+            Material lantern = SaveMaterial("Lantern", new Color(0.95f, 0.78f, 0.45f), 0.5f, new Color(1.4f, 0.85f, 0.35f));
+            Material wood = SaveMaterial("Wood", new Color(0.28f, 0.20f, 0.13f), 0.12f, Color.black);
+            Material flame = SaveMaterial("Flame", new Color(0.85f, 0.35f, 0.08f), 0.4f, new Color(1.6f, 0.45f, 0.08f));
+            Material sea = SaveMaterial("Sea", new Color(0.16f, 0.20f, 0.24f), 0.35f, Color.black);
+            Material ruin = SaveMaterial("Ruin", new Color(0.34f, 0.33f, 0.31f), 0.07f, Color.black);
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var shore = new GameObject("ForgottenShore");
+            Transform environment = CreateChild(shore.transform, "Environment");
+            Transform gameplay = CreateChild(shore.transform, "Gameplay");
+            Transform lighting = CreateChild(shore.transform, "Lighting");
+            Transform cameraRoot = CreateChild(shore.transform, "Camera");
+            Transform systems = CreateChild(shore.transform, "GameSystems");
+
+            Transform mainCliff = CreateChild(environment, "MainCliff");
+            Transform secondary = CreateChild(environment, "SecondaryCliffs");
+            Transform lighthouse = CreateChild(environment, "Lighthouse");
+            Transform lighthouseBase = CreateChild(environment, "LighthouseBase");
+            Transform coastalPath = CreateChild(environment, "CoastalPath");
+            Transform platforms = CreateChild(environment, "StonePlatforms");
+            Transform ruins = CreateChild(environment, "Ruins");
+
+            PlaceMesh(
+                mainCliff,
+                "CliffSurface",
+                ForgottenShoreMeshes.Heightfield("CliffSurface"),
+                cliff,
+                Vector3.zero,
+                Quaternion.identity,
+                true,
+                false);
+            PlaceMesh(
+                environment,
+                "Sea",
+                ForgottenShoreMeshes.Quad("Sea", 90f, 90f, -1.4f),
+                sea,
+                new Vector3(14f, 0f, 27f),
+                Quaternion.identity,
+                false,
+                false);
+            PlaceMesh(
+                coastalPath,
+                "PathRibbon",
+                ForgottenShoreMeshes.PathRibbon("PathRibbon", 1.7f, 0.045f),
+                path,
+                Vector3.zero,
+                Quaternion.identity,
+                false,
+                false);
+
+            BuildLighthouse(lighthouse, lighthouseBase, tower, window, lantern);
+            BuildRocks(secondary, platforms, rock);
+            BuildRuins(ruins, ruin);
+            Transform bonfire = BuildBonfire(gameplay, rock, wood, flame);
+            Transform playerSpawn = CreateSpawn(gameplay, "PlayerSpawn", ForgottenShoreLayout.PlayerFlat, 0.05f);
+            Transform enemySpawn = CreateSpawn(gameplay, "EnemySpawn", ForgottenShoreLayout.EnemyFlat, 0.15f);
+            Transform combat = CreateChild(gameplay, "CombatArena");
+            combat.position = ForgottenShoreLayout.Surface(30f, 22f, 0.02f);
+            PlaceMesh(
+                combat,
+                "ArenaRing",
+                ForgottenShoreMeshes.Cylinder("ArenaRing", 7.4f, 7.4f, 0.04f, 24),
+                path,
+                Vector3.zero,
+                Quaternion.identity,
+                false,
+                false);
+
+            Transform lanternAnchor = lighthouse.Find("Lantern");
+            Vector3 lookPoint = lanternAnchor != null
+                ? lanternAnchor.position
+                : lighthouse.position + (Vector3.up * 30f);
+            Vector3 lookFlat = lookPoint - playerSpawn.position;
+            lookFlat.y = 0f;
+            if (lookFlat.sqrMagnitude > 0.01f)
+            {
+                playerSpawn.rotation = Quaternion.LookRotation(lookFlat, Vector3.up);
+            }
+
+            CreateLights(lighting, lanternAnchor);
+            Transform fog = CreateChild(lighting, "Fog");
+            ShoreAtmosphere atmosphere = fog.gameObject.AddComponent<ShoreAtmosphere>();
+            CreateCamera(cameraRoot, playerSpawn, lookPoint);
+            atmosphere.Apply();
+
+            systems.gameObject.AddComponent<GameBootstrap>();
+            var space = systems.gameObject.AddComponent<BlockoutPlaySpace>();
+            space.Bind(playerSpawn, enemySpawn, lanternAnchor, environment.gameObject, -8f);
+            CreateFallZone(gameplay, playerSpawn);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AssetDatabase.SaveAssets();
+            Debug.Log("Saved " + ScenePath + " with cliff height " + ForgottenShoreLayout.Height(0f, -1f).ToString("0.0") + " at the player.");
+        }
+
+        static void BuildLighthouse(Transform lighthouse, Transform lighthouseBase, Material tower, Material window, Material lanternMaterial)
+        {
+            Vector3 basePoint = ForgottenShoreLayout.Surface(
+                ForgottenShoreLayout.LighthouseFlat.x,
+                ForgottenShoreLayout.LighthouseFlat.z,
+                0f);
+            lighthouseBase.position = basePoint;
+            lighthouse.position = basePoint;
+            PlaceMesh(
+                lighthouseBase,
+                "Plinth",
+                ForgottenShoreMeshes.Cylinder("Plinth", 5.4f, 4.6f, 1.8f, 12),
+                tower,
+                Vector3.zero,
+                Quaternion.identity,
+                true,
+                true);
+            PlaceMesh(
+                lighthouse,
+                "Shaft",
+                ForgottenShoreMeshes.Cylinder("Shaft", 3.3f, 2.35f, 28f, 12),
+                tower,
+                new Vector3(0f, 1.6f, 0f),
+                Quaternion.identity,
+                true,
+                true);
+            PlaceMesh(
+                lighthouse,
+                "Gallery",
+                ForgottenShoreMeshes.Cylinder("Gallery", 3.5f, 3.5f, 0.45f, 12),
+                tower,
+                new Vector3(0f, 29.2f, 0f),
+                Quaternion.identity,
+                true,
+                true);
+            var lantern = new GameObject("Lantern");
+            lantern.transform.SetParent(lighthouse, false);
+            lantern.transform.localPosition = new Vector3(0f, 30.2f, 0f);
+            PlaceMesh(
+                lantern.transform,
+                "Cage",
+                ForgottenShoreMeshes.Cylinder("Cage", 1.35f, 1.35f, 3.2f, 8),
+                window,
+                Vector3.zero,
+                Quaternion.identity,
+                false,
+                false);
+            PlaceMesh(
+                lantern.transform,
+                "Beacon",
+                ForgottenShoreMeshes.Cylinder("Beacon", 0.7f, 0.7f, 2.2f, 8),
+                lanternMaterial,
+                new Vector3(0f, 0.4f, 0f),
+                Quaternion.identity,
+                false,
+                false);
+            PlaceMesh(
+                lantern.transform,
+                "Roof",
+                ForgottenShoreMeshes.Cylinder("Roof", 1.7f, 0.08f, 1.5f, 8),
+                tower,
+                new Vector3(0f, 3.2f, 0f),
+                Quaternion.identity,
+                false,
+                false);
+            for (int tier = 0; tier < 3; tier++)
+            {
+                float height = 6f + (tier * 7.5f);
+                for (int side = 0; side < 4; side++)
+                {
+                    float angle = side * 90f;
+                    Quaternion rotation = Quaternion.Euler(0f, angle, 0f);
+                    Vector3 outward = rotation * Vector3.forward * 2.55f;
+                    PlaceMesh(
+                        lighthouse,
+                        "Window_" + tier + "_" + side,
+                        ForgottenShoreMeshes.Box("Window", new Vector3(0.7f, 1.5f, 0.18f)),
+                        window,
+                        new Vector3(outward.x, height, outward.z),
+                        rotation,
+                        false,
+                        false);
+                }
+            }
+        }
+
+        static void BuildRocks(Transform secondary, Transform platforms, Material rock)
+        {
+            Vector3[] spires =
+            {
+                new Vector3(-20f, 8f),
+                new Vector3(-18f, 30f),
+                new Vector3(48f, 16f),
+                new Vector3(-22f, -4f)
+            };
+            float[] radii = { 5.5f, 4.2f, 6.5f, 3.8f };
+            for (int i = 0; i < spires.Length; i++)
+            {
+                Vector3 point = ForgottenShoreLayout.Surface(spires[i].x, spires[i].y, -0.4f);
+                PlaceMesh(
+                    secondary,
+                    "Spire_" + i,
+                    ForgottenShoreMeshes.Rock("Spire_" + i, radii[i], 11 + (i * 3)),
+                    rock,
+                    point,
+                    Quaternion.Euler(0f, 20f * i, 0f),
+                    true,
+                    true);
+            }
+
+            Vector3[] stones =
+            {
+                new Vector3(-9f, 14f),
+                new Vector3(11f, 12f),
+                new Vector3(14f, 20f),
+                new Vector3(-4f, 28f),
+                new Vector3(18f, 28f),
+                new Vector3(24f, 40f),
+                new Vector3(38f, 30f)
+            };
+            for (int i = 0; i < stones.Length; i++)
+            {
+                if (ForgottenShoreLayout.DistanceToPath(stones[i].x, stones[i].y, out _) < 4.4f)
+                {
+                    continue;
+                }
+
+                if (ForgottenShoreLayout.Ellipse(stones[i].x, stones[i].y, 30f, 22f, 11f, 11f) > 0.2f)
+                {
+                    continue;
+                }
+
+                Vector3 point = ForgottenShoreLayout.Surface(stones[i].x, stones[i].y, 0f);
+                PlaceMesh(
+                    secondary,
+                    "Outcrop_" + i,
+                    ForgottenShoreMeshes.Rock("Outcrop_" + i, 1.1f + ((i % 3) * 0.35f), 3 + i),
+                    rock,
+                    point,
+                    Quaternion.Euler(0f, 35f * i, 0f),
+                    true,
+                    true);
+            }
+
+            Vector3[] slabs =
+            {
+                new Vector3(6.5f, 16f),
+                new Vector3(-4.5f, 20f),
+                new Vector3(16.5f, 32f)
+            };
+            for (int i = 0; i < slabs.Length; i++)
+            {
+                if (ForgottenShoreLayout.DistanceToPath(slabs[i].x, slabs[i].y, out _) < 4f)
+                {
+                    continue;
+                }
+
+                Vector3 point = ForgottenShoreLayout.Surface(slabs[i].x, slabs[i].y, 0.02f);
+                PlaceMesh(
+                    platforms,
+                    "Slab_" + i,
+                    ForgottenShoreMeshes.Box("Slab_" + i, new Vector3(3.1f, 0.22f, 2.1f)),
+                    rock,
+                    point,
+                    Quaternion.Euler(0f, 18f + (i * 24f), 0f),
+                    true,
+                    false);
+            }
+        }
+
+        static void BuildRuins(Transform ruins, Material ruin)
+        {
+            Vector3 origin = ForgottenShoreLayout.Surface(-8.2f, 6.5f, 0f);
+            PlaceMesh(ruins, "Wall_A", ForgottenShoreMeshes.Box("Wall_A", new Vector3(3.4f, 1.8f, 0.45f)), ruin, origin, Quaternion.Euler(0f, 18f, 0f), true, true);
+            PlaceMesh(ruins, "Wall_B", ForgottenShoreMeshes.Box("Wall_B", new Vector3(2.2f, 1.1f, 0.4f)), ruin, origin + new Vector3(2.4f, 0f, 1.6f), Quaternion.Euler(0f, 70f, 8f), true, true);
+            PlaceMesh(ruins, "Wall_C", ForgottenShoreMeshes.Box("Wall_C", new Vector3(1.4f, 0.7f, 0.5f)), ruin, origin + new Vector3(-1.6f, 0f, 1.8f), Quaternion.Euler(12f, -20f, 0f), true, true);
+        }
+
+        static Transform BuildBonfire(Transform gameplay, Material stone, Material wood, Material flame)
+        {
+            Transform bonfire = CreateChild(gameplay, "Bonfire");
+            bonfire.position = ForgottenShoreLayout.Surface(
+                ForgottenShoreLayout.BonfireFlat.x,
+                ForgottenShoreLayout.BonfireFlat.z,
+                0f);
+            PlaceMesh(bonfire, "StoneRing", ForgottenShoreMeshes.Cylinder("StoneRing", 1.15f, 1.25f, 0.35f, 10), stone, Vector3.zero, Quaternion.identity, true, false);
+            PlaceMesh(bonfire, "Log_A", ForgottenShoreMeshes.Cylinder("Log_A", 0.12f, 0.12f, 1.5f, 6), wood, new Vector3(0f, 0.35f, 0f), Quaternion.Euler(0f, 20f, 80f), true, false);
+            PlaceMesh(bonfire, "Log_B", ForgottenShoreMeshes.Cylinder("Log_B", 0.1f, 0.1f, 1.3f, 6), wood, new Vector3(0f, 0.48f, 0f), Quaternion.Euler(0f, 110f, 78f), true, false);
+            PlaceMesh(bonfire, "Flame", ForgottenShoreMeshes.Cylinder("Flame", 0.28f, 0.02f, 0.9f, 6), flame, new Vector3(0f, 0.55f, 0f), Quaternion.identity, false, false);
+            var lightObject = new GameObject("Light");
+            lightObject.transform.SetParent(bonfire, false);
+            lightObject.transform.localPosition = new Vector3(0f, 1.1f, 0f);
+            Light light = lightObject.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.55f, 0.22f);
+            light.intensity = 2.4f;
+            light.range = 7f;
+            light.shadows = LightShadows.None;
+            Transform interaction = CreateChild(bonfire, "InteractionPoint");
+            interaction.localPosition = new Vector3(0f, 0.05f, 2.35f);
+            interaction.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            interaction.gameObject.AddComponent<BonfireMarker>();
+            return bonfire;
+        }
+
+        static void CreateLights(Transform lighting, Transform lantern)
+        {
+            var sunObject = new GameObject("DirectionalLight");
+            sunObject.transform.SetParent(lighting, false);
+            sunObject.transform.rotation = Quaternion.Euler(42f, 148f, 0f);
+            Light sun = sunObject.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(0.76f, 0.83f, 0.92f);
+            sun.intensity = 0.95f;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.62f;
+
+            var fillObject = new GameObject("EnvironmentLighting");
+            fillObject.transform.SetParent(lighting, false);
+            fillObject.transform.rotation = Quaternion.Euler(18f, -40f, 0f);
+            Light fill = fillObject.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.color = new Color(0.52f, 0.60f, 0.72f);
+            fill.intensity = 0.18f;
+            fill.shadows = LightShadows.None;
+
+            if (lantern != null)
+            {
+                var beacon = new GameObject("LanternLight");
+                beacon.transform.SetParent(lantern, false);
+                beacon.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+                Light beaconLight = beacon.AddComponent<Light>();
+                beaconLight.type = LightType.Point;
+                beaconLight.color = new Color(1f, 0.82f, 0.5f);
+                beaconLight.intensity = 5.5f;
+                beaconLight.range = 16f;
+                beaconLight.shadows = LightShadows.None;
+            }
+        }
+
+        static void CreateCamera(Transform cameraRoot, Transform playerSpawn, Vector3 lookPoint)
+        {
+            var cameraObject = new GameObject("Main Camera");
+            cameraObject.tag = "MainCamera";
+            cameraObject.transform.SetParent(cameraRoot, false);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.nearClipPlane = 0.05f;
+            camera.farClipPlane = 280f;
+            camera.fieldOfView = 60f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            cameraObject.AddComponent<AudioListener>();
+            Vector3 eye = playerSpawn.position + (Vector3.up * 1.55f) - (playerSpawn.forward * 4.2f);
+            cameraObject.transform.position = eye;
+            cameraObject.transform.rotation = Quaternion.LookRotation(lookPoint - eye, Vector3.up);
+        }
+
+        public static void ReplaceCliffMesh()
+        {
+            const string assetPath = "Assets/_Project/Art/ForgottenShore/Meshes/CliffSurface.asset";
+            Mesh source = ForgottenShoreMeshes.Heightfield("CliffSurface");
+            Mesh target = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            if (target == null)
+            {
+                throw new System.InvalidOperationException("Cliff surface mesh is missing.");
+            }
+
+            target.Clear();
+            target.vertices = source.vertices;
+            target.uv = source.uv;
+            target.triangles = source.triangles;
+            target.RecalculateNormals();
+            target.RecalculateBounds();
+            EditorUtility.SetDirty(target);
+            AssetDatabase.SaveAssets();
+            GameObject cliff = GameObject.Find("CliffSurface");
+            if (cliff != null)
+            {
+                MeshCollider collider = cliff.GetComponent<MeshCollider>();
+                if (collider != null)
+                {
+                    collider.sharedMesh = null;
+                    collider.sharedMesh = target;
+                }
+            }
+
+            Scene scene = EditorSceneManager.GetActiveScene();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        public static void EnsureFallZone()
+        {
+            if (GameObject.Find("FallZone") != null)
+            {
+                return;
+            }
+
+            GameObject gameplayObject = GameObject.Find("Gameplay");
+            GameObject spawnObject = GameObject.Find("PlayerSpawn");
+            if (gameplayObject == null || spawnObject == null)
+            {
+                throw new System.InvalidOperationException(
+                    "Forgotten Shore is not open. Gameplay and PlayerSpawn are required.");
+            }
+
+            CreateFallZone(gameplayObject.transform, spawnObject.transform);
+            Scene scene = EditorSceneManager.GetActiveScene();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        static void CreateFallZone(Transform gameplay, Transform playerSpawn)
+        {
+            var zoneObject = new GameObject("FallZone");
+            zoneObject.layer = 2;
+            zoneObject.transform.SetParent(gameplay, false);
+            zoneObject.transform.position = new Vector3(14f, -99.5f, 27f);
+            BoxCollider box = zoneObject.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = new Vector3(120f, 201f, 150f);
+            FallZone zone = zoneObject.AddComponent<FallZone>();
+            zone.Bind(playerSpawn);
+        }
+
+        static Transform CreateSpawn(Transform parent, string name, Vector3 flat, float lift)
+        {
+            Transform spawn = CreateChild(parent, name);
+            spawn.position = ForgottenShoreLayout.Surface(flat.x, flat.z, lift);
+            return spawn;
+        }
+
+        static Transform CreateChild(Transform parent, string name)
+        {
+            var child = new GameObject(name);
+            child.transform.SetParent(parent, false);
+            return child.transform;
+        }
+
+        static void PlaceMesh(
+            Transform parent,
+            string name,
+            Mesh mesh,
+            Material material,
+            Vector3 localPosition,
+            Quaternion localRotation,
+            bool collider,
+            bool obstacle)
+        {
+            mesh.name = name;
+            string assetPath = MeshFolder + "/" + name + ".asset";
+            AssetDatabase.CreateAsset(mesh, assetPath);
+            Mesh saved = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localRotation = localRotation;
+            var filter = go.AddComponent<MeshFilter>();
+            filter.sharedMesh = saved;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.On;
+            renderer.receiveShadows = true;
+            if (collider)
+            {
+                MeshCollider meshCollider = go.AddComponent<MeshCollider>();
+                meshCollider.sharedMesh = saved;
+                meshCollider.convex = false;
+            }
+
+            if (obstacle)
+            {
+                go.AddComponent<ShoreObstacle>();
+            }
+        }
+
+        static Material SaveMaterial(string name, Color color, float smoothness, Color emission)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+            {
+                throw new System.InvalidOperationException("URP Lit shader was not found.");
+            }
+
+            var material = new Material(shader);
+            material.name = name;
+            if (material.HasProperty("_BaseColor"))
+            {
+                material.SetColor("_BaseColor", color);
+            }
+
+            if (material.HasProperty("_Smoothness"))
+            {
+                material.SetFloat("_Smoothness", smoothness);
+            }
+
+            if (emission.maxColorComponent > 0.01f && material.HasProperty("_EmissionColor"))
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", emission);
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+
+            string path = MaterialFolder + "/" + name + ".mat";
+            AssetDatabase.CreateAsset(material, path);
+            return AssetDatabase.LoadAssetAtPath<Material>(path);
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path))
+            {
+                return;
+            }
+
+            string parent = Path.GetDirectoryName(path);
+            string leaf = Path.GetFileName(path);
+            if (!string.IsNullOrEmpty(parent))
+            {
+                parent = parent.Replace('\\', '/');
+            }
+
+            AssetDatabase.CreateFolder(parent, leaf);
+        }
+    }
+}

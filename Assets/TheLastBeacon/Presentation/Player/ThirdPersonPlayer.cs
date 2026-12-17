@@ -3,6 +3,7 @@ using TheLastBeacon.Application.Combat;
 using TheLastBeacon.Application.Input;
 using TheLastBeacon.Application.Movement;
 using TheLastBeacon.Domain.Combat;
+using TheLastBeacon.Domain.World;
 using TheLastBeacon.Presentation.Combat;
 using UnityEngine;
 
@@ -36,6 +37,9 @@ namespace TheLastBeacon.Presentation.Player
         DodgeDirection _dodgeDirection = DodgeDirection.Forward;
         bool _dodgeLatched;
         bool _ready;
+        RespawnSite _site;
+        FallRecovery _fall;
+        EncounterRoster _encounters;
 
         public CombatActor Combat
         {
@@ -103,7 +107,63 @@ namespace TheLastBeacon.Presentation.Player
             _bodyBlock = new MaterialPropertyBlock();
             _bodyColor = new Color(0.45f, 0.32f, 0.18f);
             _facingYaw = transform.eulerAngles.y;
+            _site = new RespawnSite();
+            _fall = new FallRecovery(_site);
             _ready = true;
+        }
+
+        public void BindRespawn(RespawnSite site)
+        {
+            if (!_ready)
+            {
+                throw new InvalidOperationException("ThirdPersonPlayer is not initialized.");
+            }
+
+            if (site == null)
+            {
+                throw new ArgumentNullException(nameof(site));
+            }
+
+            _site = site;
+            _fall = new FallRecovery(site);
+        }
+
+        public void BindEncounter(EncounterRoster encounters)
+        {
+            if (!_ready)
+            {
+                throw new InvalidOperationException("ThirdPersonPlayer is not initialized.");
+            }
+
+            if (encounters == null)
+            {
+                throw new ArgumentNullException(nameof(encounters));
+            }
+
+            _encounters = encounters;
+        }
+
+        /// <summary>
+        /// Fills the pools, clears the swing and the lock, records this bonfire,
+        /// and restores every enemy on the bound roster. The player stays where
+        /// they are. A second call leaves the same checkpoint and restores again.
+        /// </summary>
+        public void RestAtBonfire(int bonfireId)
+        {
+            if (!_ready)
+            {
+                throw new InvalidOperationException("ThirdPersonPlayer is not initialized.");
+            }
+
+            BonfireRest.Apply(_site, bonfireId, _combat, _encounters);
+            if (_lock != null)
+            {
+                _lock.Clear();
+            }
+
+            _verticalSpeed = 0f;
+            _dodgeLatched = false;
+            _dodgeDirection = DodgeDirection.Forward;
         }
 
         public void BindLockOn(TargetLockOnController lockOn)
@@ -119,6 +179,46 @@ namespace TheLastBeacon.Presentation.Player
         public void BindFeedback(CombatFeedback feedback)
         {
             _feedback = feedback;
+        }
+
+        /// <summary>
+        /// Puts the body on the spawn and refills vitals. A second call is ignored
+        /// until <see cref="ReleaseFall"/>, so one fall does not recover twice.
+        /// Enemies stay where they are. Only a rest restores them.
+        /// </summary>
+        public bool RecoverFromFall(Vector3 position, float yawDegrees)
+        {
+            if (!_ready)
+            {
+                throw new InvalidOperationException("ThirdPersonPlayer is not initialized.");
+            }
+
+            if (!_fall.TryBegin())
+            {
+                return false;
+            }
+
+            _combat.RestoreVitals();
+            if (_lock != null)
+            {
+                _lock.Clear();
+            }
+
+            _verticalSpeed = 0f;
+            _dodgeLatched = false;
+            _dodgeDirection = DodgeDirection.Forward;
+            _facingYaw = yawDegrees;
+            _controller.enabled = false;
+            transform.position = position;
+            transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            _controller.enabled = true;
+            _camera.SetYaw(yawDegrees);
+            return true;
+        }
+
+        public void ReleaseFall()
+        {
+            _fall.Finish();
         }
 
         void Update()

@@ -8,7 +8,7 @@ namespace TheLastBeacon.Infrastructure.Input
     /// <summary>
     /// Reads <c>PlayerInputActions</c> from Resources. Bindings live in that asset:
     /// WASD, mouse delta, Space, both Shift keys, left mouse, right mouse, both Alt
-    /// keys, Q, and the middle mouse button. This type is constructed only from <c>GameComposer</c>.
+    /// keys, Q, E, and the middle mouse button. This type is constructed only from <c>GameComposer</c>.
     /// </summary>
     public sealed class PlayerInputAdapter : IPlayerInput, IDisposable
     {
@@ -26,6 +26,7 @@ namespace TheLastBeacon.Infrastructure.Input
         readonly InputAction _dodge;
         readonly InputAction _block;
         readonly InputAction _lockOn;
+        readonly InputAction _interact;
         bool _disposed;
 
         public PlayerInputAdapter()
@@ -48,6 +49,7 @@ namespace TheLastBeacon.Infrastructure.Input
             _dodge = _map.FindAction("Dodge", true);
             _block = _map.FindAction("Block", true);
             _lockOn = _map.FindAction("LockOn", true);
+            _interact = _map.FindAction("Interact", true);
             _map.Enable();
         }
 
@@ -94,6 +96,11 @@ namespace TheLastBeacon.Infrastructure.Input
         public bool LockOnPressed
         {
             get { return WasPressed(_lockOn); }
+        }
+
+        public bool InteractPressed
+        {
+            get { return WasPressed(_interact); }
         }
 
         public void Dispose()

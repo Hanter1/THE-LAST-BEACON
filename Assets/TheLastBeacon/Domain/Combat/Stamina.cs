@@ -50,6 +50,12 @@ namespace TheLastBeacon.Domain.Combat
             return true;
         }
 
+        internal void Restore()
+        {
+            Current = Maximum;
+            _regenDelayRemaining = 0f;
+        }
+
         internal void Tick(float deltaTime)
         {
             if (deltaTime < 0f)

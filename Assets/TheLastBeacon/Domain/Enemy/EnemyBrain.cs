@@ -55,6 +55,29 @@ namespace TheLastBeacon.Domain.Enemy
             _machine.ChangeState(_idle);
         }
 
+        /// <summary>
+        /// Puts the fighter back to the idle it had when the level started.
+        /// Health and stamina fill through <see cref="CombatActor.RestoreVitals"/>.
+        /// The next tick can acquire a target again.
+        /// </summary>
+        public void RestoreToStart()
+        {
+            _combat.RestoreVitals();
+            _board.Engaged = false;
+            _board.StunRemaining = 0f;
+            _board.TelegraphRemaining = 0f;
+            _board.WantsChase = false;
+            _board.WantsReturn = false;
+            _board.AttackPressed = false;
+            _board.HeavySwing = false;
+            _board.Sense = new EnemySense(false, 0f, true);
+            _healthSeen = _combat.Health.Current;
+            if (!ReferenceEquals(_machine.Current, _idle))
+            {
+                _machine.ChangeState(_idle);
+            }
+        }
+
         public EnemyMode Mode
         {
             get { return _board.Mode; }
