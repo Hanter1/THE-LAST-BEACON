@@ -318,6 +318,8 @@ namespace TheLastBeacon.Presentation.Composition
                     zone.Watch(player, respawn, blockout.PlayerSpawn);
                 }
 
+                playerObject.AddComponent<PlayerDeathReturn>().Watch(player, respawn, blockout.PlayerSpawn);
+
                 BonfireMarker marker = BonfireMarker.Find(BonfireMarker.ShoreId);
                 if (marker != null)
                 {

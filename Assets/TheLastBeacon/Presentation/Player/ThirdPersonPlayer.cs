@@ -6,6 +6,7 @@ using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Domain.World;
 using TheLastBeacon.Presentation.Animation;
 using TheLastBeacon.Presentation.Combat;
+using TheLastBeacon.Presentation.World;
 using UnityEngine;
 
 namespace TheLastBeacon.Presentation.Player
@@ -14,8 +15,11 @@ namespace TheLastBeacon.Presentation.Player
     /// Drives a CharacterController from <see cref="IPlayerInput"/>, <see cref="PlayerMotor"/>,
     /// and <see cref="CombatActor"/>. Reads Move, Look, Jump, Sprint, LightAttack,
     /// HeavyAttack, Dodge, Block, and LockOn. A lock replaces mouse orbit with a
-    /// capped blend toward the target. Dodge travel uses the stick relative to
-    /// that target, or relative to the camera when nothing is locked.
+    /// capped blend toward the target, and the body turns toward that target at the
+    /// same yaw rate. A light or heavy swing keeps the yaw it started with. The melee
+    /// sphere is sampled after that yaw is applied. Without a lock, facing still
+    /// changes only while moving. Dodge travel uses the stick relative to the locked
+    /// target, or relative to the camera when nothing is locked.
     /// </summary>
     public sealed class ThirdPersonPlayer : MonoBehaviour
     {
@@ -37,14 +41,35 @@ namespace TheLastBeacon.Presentation.Player
         float _dodgeTravelYaw;
         DodgeDirection _dodgeDirection = DodgeDirection.Forward;
         bool _dodgeLatched;
+        bool _attackLatched;
+        float _attackYaw;
         bool _ready;
+        bool _deathNoted;
         RespawnSite _site;
         FallRecovery _fall;
+        DeathReturn _death;
+        BodyRecovery _body;
         EncounterRoster _encounters;
+        int _recoveryCount;
 
         public CombatActor Combat
         {
             get { return _combat; }
+        }
+
+        public int RecoveryCount
+        {
+            get { return _recoveryCount; }
+        }
+
+        public RecoveryCause ActiveRecovery
+        {
+            get { return _body.Cause; }
+        }
+
+        public bool RecoveryInProgress
+        {
+            get { return _body.IsBusy; }
         }
 
         public void Initialize(
@@ -110,7 +135,30 @@ namespace TheLastBeacon.Presentation.Player
             _facingYaw = transform.eulerAngles.y;
             _site = new RespawnSite();
             _fall = new FallRecovery(_site);
+            _death = new DeathReturn();
+            _body = new BodyRecovery();
             _ready = true;
+        }
+
+        public void EnsureDeathWatch(Transform entrance)
+        {
+            if (!_ready)
+            {
+                throw new InvalidOperationException("ThirdPersonPlayer is not initialized.");
+            }
+
+            if (entrance == null)
+            {
+                throw new ArgumentNullException(nameof(entrance));
+            }
+
+            PlayerDeathReturn watch = GetComponent<PlayerDeathReturn>();
+            if (watch == null)
+            {
+                watch = gameObject.AddComponent<PlayerDeathReturn>();
+            }
+
+            watch.Watch(this, _site, entrance);
         }
 
         public void BindRespawn(RespawnSite site)
@@ -199,6 +247,62 @@ namespace TheLastBeacon.Presentation.Player
                 return false;
             }
 
+            if (!_body.TryBegin(RecoveryCause.Fall))
+            {
+                _fall.Finish();
+                return false;
+            }
+
+            PlaceAtCheckpoint(position, yawDegrees);
+            return true;
+        }
+
+        /// <summary>
+        /// Puts the body on the same checkpoint a fall uses and refills vitals.
+        /// Ignored while a fall or this death is already recovering, and until
+        /// <see cref="ReleaseDeath"/>. Enemies stay where they are.
+        /// </summary>
+        public bool RecoverFromDeath(Vector3 position, float yawDegrees)
+        {
+            if (!_ready)
+            {
+                throw new InvalidOperationException("ThirdPersonPlayer is not initialized.");
+            }
+
+            if (_body.IsBusy || !_death.TryBegin(_combat.IsDead))
+            {
+                return false;
+            }
+
+            if (!_body.TryBegin(RecoveryCause.CombatDeath))
+            {
+                _death.TryBegin(false);
+                return false;
+            }
+
+            PlaceAtCheckpoint(position, yawDegrees);
+            return true;
+        }
+
+        public void ReleaseDeath()
+        {
+            if (!_ready)
+            {
+                return;
+            }
+
+            _death.TryBegin(false);
+            _body.Finish(RecoveryCause.CombatDeath);
+        }
+
+        public void ReleaseFall()
+        {
+            _fall.Finish();
+            _body.Finish(RecoveryCause.Fall);
+        }
+
+        void PlaceAtCheckpoint(Vector3 position, float yawDegrees)
+        {
             _combat.RestoreVitals();
             if (_lock != null)
             {
@@ -214,12 +318,7 @@ namespace TheLastBeacon.Presentation.Player
             transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
             _controller.enabled = true;
             _camera.SetYaw(yawDegrees);
-            return true;
-        }
-
-        public void ReleaseFall()
-        {
-            _fall.Finish();
+            _recoveryCount++;
         }
 
         void Update()
@@ -235,7 +334,11 @@ namespace TheLastBeacon.Presentation.Player
                 _lock.Tick(_input.LockOnPressed, _input.Look.X);
             }
 
-            bool locked = _lock != null && _lock.IsLocked;
+            CombatIntent intent = CombatIntentReader.Read(_input);
+            _combat.Tick(deltaTime, intent);
+            NoteDeath();
+
+            bool locked = _lock != null && _lock.IsLocked && !_combat.IsDead;
             if (locked)
             {
                 AimAtLock(deltaTime);
@@ -245,9 +348,6 @@ namespace TheLastBeacon.Presentation.Player
                 _camera.ApplyLook(_input.Look);
             }
 
-            CombatIntent intent = CombatIntentReader.Read(_input);
-            _combat.Tick(deltaTime, intent);
-            _hits.Resolve();
             LatchDodge(locked);
 
             bool committed = _combat.Phase != CombatPhase.Idle || _combat.IsDead || _combat.IsStunned;
@@ -266,14 +366,29 @@ namespace TheLastBeacon.Presentation.Player
                 _tuning,
                 deltaTime);
             _verticalSpeed = step.VerticalSpeed;
-            _facingYaw = step.FacingYawDegrees;
-            if (locked && _combat.Kind != CombatKind.Dodge)
-            {
-                _facingYaw = referenceYaw;
-            }
+            bool swinging = _combat.Kind == CombatKind.LightAttack || _combat.Kind == CombatKind.HeavyAttack;
+            bool trackLock = locked && _combat.Kind != CombatKind.Dodge;
+            float lockStep = trackLock ? _camera.LockMaxYawDegreesPerSecond * deltaTime : 0f;
+            AttackAimStep aim = AttackAim.Advance(
+                _facingYaw,
+                step.FacingYawDegrees,
+                referenceYaw,
+                trackLock,
+                swinging,
+                _attackLatched,
+                _attackYaw,
+                lockStep);
+            _facingYaw = aim.FacingYaw;
+            _attackLatched = aim.Latched;
+            _attackYaw = aim.LatchedYaw;
 
             var velocity = new Vector3(step.VelocityX, _verticalSpeed, step.VelocityZ);
-            if (_combat.DodgeBurst && _combat.DodgeActiveDuration > 0.0001f)
+            if (_combat.IsDead)
+            {
+                _verticalSpeed = 0f;
+                velocity = Vector3.zero;
+            }
+            else if (_combat.DodgeBurst && _combat.DodgeActiveDuration > 0.0001f)
             {
                 float speed = _motion.DodgeDistance / _combat.DodgeActiveDuration;
                 float yawRadians = _dodgeTravelYaw * Mathf.Deg2Rad;
@@ -287,6 +402,7 @@ namespace TheLastBeacon.Presentation.Player
 
             _controller.Move(velocity * deltaTime);
             transform.rotation = Quaternion.Euler(0f, _facingYaw, 0f);
+            _hits.Resolve();
             _camera.SnapToStoredAngles();
             if (_animation != null)
             {
@@ -307,6 +423,27 @@ namespace TheLastBeacon.Presentation.Player
                     UrpTint.Apply(_renderers[i], _bodyBlock, tint);
                 }
             }
+        }
+
+        void NoteDeath()
+        {
+            if (!_combat.IsDead)
+            {
+                _deathNoted = false;
+                return;
+            }
+
+            if (_lock != null)
+            {
+                _lock.Clear();
+            }
+
+            if (_deathNoted)
+            {
+                return;
+            }
+
+            _deathNoted = true;
         }
 
         void LatchDodge(bool locked)

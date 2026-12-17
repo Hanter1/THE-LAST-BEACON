@@ -197,8 +197,8 @@ namespace TheLastBeacon.Domain.Animation
         public static AnimationConfiguration CreateEnemy()
         {
             return new AnimationConfiguration(
-                "Mannequin_F",
-                "BeaconEnemyAnimator",
+                "FallenGuard",
+                "FallenGuardAnimator",
                 0.2f,
                 3.25f,
                 6.5f,

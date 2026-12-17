@@ -50,6 +50,12 @@ namespace TheLastBeacon.EditorTools
             get { return new Vector3(30f, 3.2f, 22f); }
         }
 
+        /// <summary>
+        /// Outer edge of the combat bowl. The flat floor is 0.72 of this reach,
+        /// so a 4.2 m camera behind a fighter on the approach stays above the cliff.
+        /// </summary>
+        public const float CombatReach = 20f;
+
         public static Vector3 Surface(float x, float z, float lift)
         {
             return new Vector3(x, Height(x, z) + lift, z);
@@ -100,14 +106,13 @@ namespace TheLastBeacon.EditorTools
             }
 
             float plateau = Ellipse(x, z, 0f, 1f, 13f, 15f);
-            float combat = Ellipse(x, z, 30f, 22f, 11f, 11f);
             float along = Mathf.Clamp01((z + 4f) / 48f);
             float macro = Mathf.Lerp(20f, 4f, along);
             float noise = Fbm(x * 0.045f, z * 0.045f);
             float height = macro + ((noise - 0.5f) * 3.2f);
             height = Mathf.Lerp(height, pathHeight, pathWeight);
             height = Mathf.Lerp(height, 22f, plateau);
-            height = Mathf.Lerp(height, 3.2f, combat);
+            height = ApplyCombatBowl(height, x, z, pathWeight, pathHeight);
 
             height = ApplyRim(height, Mathf.InverseLerp(-16.75f, -18f, x));
             height = ApplyRim(height, Mathf.InverseLerp(47f, 48.25f, x));
@@ -155,6 +160,37 @@ namespace TheLastBeacon.EditorTools
             }
 
             return best;
+        }
+
+        public static float CombatBowlWeight(float x, float z)
+        {
+            float bowl = Ellipse(x, z, CombatCenter.x, CombatCenter.z, CombatReach, CombatReach);
+            float spireKeep = Ellipse(x, z, 48f, 16f, 8f, 8f);
+            bowl *= 1f - spireKeep;
+            if (bowl < 0f)
+            {
+                return 0f;
+            }
+
+            return bowl;
+        }
+
+        /// <summary>
+        /// Lowers the ground around the fight, then puts the descent ramp back.
+        /// The east spire keeps its mound so the bowl does not run under that rock.
+        /// </summary>
+        static float ApplyCombatBowl(float height, float x, float z, float pathWeight, float pathHeight)
+        {
+            float bowl = CombatBowlWeight(x, z);
+            height = Mathf.Lerp(height, CombatCenter.y, bowl);
+            if (pathHeight > 3.45f && pathWeight > 0f)
+            {
+                float inner = Ellipse(x, z, CombatCenter.x, CombatCenter.z, 12f, 12f);
+                float restore = pathWeight * (1f - inner);
+                height = Mathf.Lerp(height, pathHeight, restore);
+            }
+
+            return height;
         }
 
         static float ApplyRim(float height, float edge)

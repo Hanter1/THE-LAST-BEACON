@@ -33,10 +33,12 @@ namespace TheLastBeacon.Presentation.Animation
                 return;
             }
 
-            if (!_opened && time >= OpenNormalized)
+            if (!_opened && time >= OpenNormalized && time < CloseNormalized)
             {
-                receiver.OnAttackWindowOpened();
-                _opened = true;
+                if (receiver.TryOpenWindow())
+                {
+                    _opened = true;
+                }
             }
 
             if (_opened && time >= CloseNormalized)
