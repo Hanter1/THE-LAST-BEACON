@@ -506,6 +506,69 @@ namespace TheLastBeacon.EditorTools
             Debug.Log("Opened the combat bowl. Cliff vertices moved: " + moved + ".");
         }
 
+        /// <summary>
+        /// Raises the east skirt up to the spire belly and keeps the arena lip at the bowl floor.
+        /// Vertices outside that patch are left as baked. Running it twice does not add geometry.
+        /// </summary>
+        public static void SeatEasternPlinth()
+        {
+            Scene scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                throw new System.InvalidOperationException("Open ForgottenShore_Blockout before seating the east plinth.");
+            }
+
+            if (EditorApplication.isPlaying)
+            {
+                throw new System.InvalidOperationException("Seat the east plinth in edit mode.");
+            }
+
+            const string cliffPath = "Assets/_Project/Art/ForgottenShore/Meshes/CliffSurface.asset";
+            Mesh cliff = AssetDatabase.LoadAssetAtPath<Mesh>(cliffPath);
+            if (cliff == null)
+            {
+                throw new System.InvalidOperationException("Cliff surface mesh is missing.");
+            }
+
+            Vector3[] vertices = cliff.vertices;
+            int moved = 0;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                float y = ForgottenShoreLayout.SeatEasternPlinth(vertices[i].x, vertices[i].z, vertices[i].y);
+                if (Mathf.Abs(y - vertices[i].y) < 0.02f)
+                {
+                    continue;
+                }
+
+                vertices[i].y = y;
+                moved++;
+            }
+
+            cliff.vertices = vertices;
+            cliff.RecalculateNormals();
+            cliff.RecalculateBounds();
+            EditorUtility.SetDirty(cliff);
+
+            GameObject cliffObject = GameObject.Find("CliffSurface");
+            if (cliffObject == null)
+            {
+                throw new System.InvalidOperationException("CliffSurface is not in the open scene.");
+            }
+
+            MeshCollider collider = cliffObject.GetComponent<MeshCollider>();
+            if (collider == null)
+            {
+                throw new System.InvalidOperationException("CliffSurface has no mesh collider.");
+            }
+
+            collider.sharedMesh = null;
+            collider.sharedMesh = cliff;
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("Seated the east plinth. Cliff vertices moved: " + moved + ".");
+        }
+
         static void SeatOnBowl(string name)
         {
             GameObject rock = GameObject.Find(name);

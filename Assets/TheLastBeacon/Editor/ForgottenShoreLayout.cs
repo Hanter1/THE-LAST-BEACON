@@ -74,7 +74,28 @@ namespace TheLastBeacon.EditorTools
             sum += SampleAwayFromRim(x - 1.6f, z, center);
             sum += SampleAwayFromRim(x, z + 1.6f, center);
             sum += SampleAwayFromRim(x, z - 1.6f, center);
-            return sum / 5f;
+            return SeatEasternPlinth(x, z, sum / 5f);
+        }
+
+        /// <summary>
+        /// The spire belly sits near y = 9.6. The skirt west of it was low enough
+        /// for the 4.2 m camera to enter the slope, and high enough to hide a gap
+        /// under the rock. The plinth meets the belly. The lip on the arena side
+        /// stays at the bowl floor so the camera stops on open ground.
+        /// </summary>
+        public static float SeatEasternPlinth(float x, float z, float height)
+        {
+            if (x > 40.45f && x < 52f && z > 9.2f && z < 23.2f && height > 3.3f && height < 9.7f)
+            {
+                return 9.7f;
+            }
+
+            if (x >= 38.7f && x <= 40.5f && z >= 13f && z <= 26.2f && height > 3.45f && height < 8.8f)
+            {
+                return 3.22f;
+            }
+
+            return height;
         }
 
         static float SampleAwayFromRim(float x, float z, float fallback)
