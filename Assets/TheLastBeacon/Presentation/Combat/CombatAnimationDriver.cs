@@ -1,11 +1,13 @@
 using System;
+using TheLastBeacon.Domain.Animation;
 using TheLastBeacon.Domain.Combat;
+using TheLastBeacon.Presentation.Animation;
 using UnityEngine;
 
 namespace TheLastBeacon.Presentation.Combat
 {
     /// <summary>
-    /// Writes combat pose into an <see cref="Animator"/> when one is present.
+    /// Asks <see cref="AnimationStateBridge"/> for a pose and writes it when an animator exists.
     /// With no animator the component does not invent motion and does not block hits.
     /// </summary>
     public sealed class CombatAnimationDriver : MonoBehaviour
@@ -13,16 +15,18 @@ namespace TheLastBeacon.Presentation.Combat
         Animator _animator;
         CombatActor _actor;
         AttackWindow _window;
+        AnimationStateBridge _bridge;
+        PlayerAnimatorController _presenter;
         int _seenSwing;
         int _seenHits;
         bool _ready;
 
         public bool HasAnimator
         {
-            get { return _animator != null; }
+            get { return _animator != null || (_presenter != null && _presenter.HasController); }
         }
 
-        public void Initialize(CombatActor actor, AttackWindow window)
+        public void Initialize(CombatActor actor, AttackWindow window, AnimationConfiguration configuration)
         {
             if (actor == null)
             {
@@ -34,8 +38,14 @@ namespace TheLastBeacon.Presentation.Combat
                 throw new ArgumentNullException(nameof(window));
             }
 
+            if (configuration == null)
+            {
+                throw new ArgumentNullException(nameof(configuration));
+            }
+
             _actor = actor;
             _window = window;
+            _bridge = new AnimationStateBridge(configuration);
             _animator = GetComponent<Animator>();
             if (_animator == null)
             {
@@ -47,7 +57,22 @@ namespace TheLastBeacon.Presentation.Combat
             _ready = true;
         }
 
+        public void BindPresenter(PlayerAnimatorController presenter)
+        {
+            _presenter = presenter;
+        }
+
         public void Present(float speed, bool grounded, bool lockedOn)
+        {
+            Present(speed, grounded, lockedOn, 0f, DodgeDirection.Forward);
+        }
+
+        public void Present(
+            float speed,
+            bool grounded,
+            bool lockedOn,
+            float verticalSpeed,
+            DodgeDirection dodgeDirection)
         {
             if (!_ready)
             {
@@ -60,39 +85,57 @@ namespace TheLastBeacon.Presentation.Combat
                 _seenSwing = _actor.SwingId;
             }
 
+            _window.CloseWhenSwingCannotConnect(_actor.CanConnectHits);
+
+            bool hitPulse = false;
+            if (_actor.ReceivedHitCount != _seenHits)
+            {
+                DamageResult hit = _actor.LastDamage;
+                hitPulse = hit.HealthLost > 0f || hit.Blocked;
+                _seenHits = _actor.ReceivedHitCount;
+            }
+
+            AnimationPose pose = _bridge.Advance(
+                _actor,
+                speed,
+                verticalSpeed,
+                grounded,
+                dodgeDirection,
+                lockedOn,
+                hitPulse,
+                Time.deltaTime);
+
+            if (_presenter != null && _presenter.HasController)
+            {
+                _presenter.Apply(pose);
+                return;
+            }
+
             if (_animator == null || _animator.runtimeAnimatorController == null)
             {
                 return;
             }
 
-            CombatStance stance = CombatStanceView.Read(_actor);
-            int attack = CombatAnimationParameters.AttackNone;
-            if (stance == CombatStance.LightAttack)
+            _animator.SetFloat(CombatAnimationParameters.Speed, pose.Speed);
+            _animator.SetFloat(CombatAnimationParameters.VerticalSpeed, pose.VerticalSpeed);
+            _animator.SetBool(CombatAnimationParameters.IsGrounded, pose.IsGrounded);
+            _animator.SetBool(CombatAnimationParameters.IsBlocking, pose.IsBlocking);
+            _animator.SetBool(CombatAnimationParameters.IsDodging, pose.IsDodging);
+            _animator.SetBool(CombatAnimationParameters.IsLockedOn, pose.IsLockedOn);
+            _animator.SetInteger(CombatAnimationParameters.AttackType, pose.AttackType);
+            _animator.SetInteger(CombatAnimationParameters.DodgeDirection, (int)pose.DodgeDirection);
+            _animator.SetInteger(CombatAnimationParameters.Locomotion, (int)pose.Locomotion);
+            _animator.SetInteger(CombatAnimationParameters.BlockPhase, (int)pose.BlockPhase);
+            _animator.SetBool(CombatAnimationParameters.IsStunned, pose.IsStunned);
+            _animator.SetBool(CombatAnimationParameters.IsDead, pose.IsDead);
+            if (pose.HitPulse)
             {
-                attack = CombatAnimationParameters.AttackLight;
+                _animator.SetTrigger(CombatAnimationParameters.HitReaction);
             }
-            else if (stance == CombatStance.HeavyAttack)
+
+            if (pose.JustLanded)
             {
-                attack = CombatAnimationParameters.AttackHeavy;
-            }
-
-            _animator.SetFloat(CombatAnimationParameters.Speed, speed);
-            _animator.SetBool(CombatAnimationParameters.IsGrounded, grounded);
-            _animator.SetBool(CombatAnimationParameters.IsBlocking, stance == CombatStance.Blocking);
-            _animator.SetBool(CombatAnimationParameters.IsDodging, stance == CombatStance.Dodging);
-            _animator.SetBool(CombatAnimationParameters.IsLockedOn, lockedOn);
-            _animator.SetInteger(CombatAnimationParameters.AttackType, attack);
-            _animator.SetBool(CombatAnimationParameters.IsDead, stance == CombatStance.Dead);
-
-            if (_actor.ReceivedHitCount != _seenHits)
-            {
-                DamageResult hit = _actor.LastDamage;
-                if (hit.HealthLost > 0f || hit.Blocked)
-                {
-                    _animator.SetTrigger(CombatAnimationParameters.HitReaction);
-                }
-
-                _seenHits = _actor.ReceivedHitCount;
+                _animator.SetTrigger(CombatAnimationParameters.JustLanded);
             }
         }
     }

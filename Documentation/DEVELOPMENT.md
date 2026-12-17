@@ -58,15 +58,11 @@ There is nothing to assign in the Inspector. The runtime builder sets the Charac
 
 ## Animation clips
 
-No attack, dodge, or hit clips are in the repository. The bodies are capsules. `CombatAnimationDriver` writes parameters only when an `Animator` with a controller is on the body. Without one, hits still use the combat active window.
+The CC0 Quaternius mannequins and the non-root-motion libraries are in `Assets/TheLastBeacon/Art/Quaternius`. `API.md` lists which takes are connected. Block start, block end, the three non-forward dodges, and stunned have no clip. The sword is a placeholder cube.
 
-To connect clips later:
+Open the project in Unity `6000.3.30f1` and let the FBX files import. `CharacterAnimationBuilder` maps the rig to Humanoid and writes `BeaconPlayerAnimator.controller` and `BeaconEnemyAnimator.controller` into the same Resources folder. If those assets are missing after import, use **The Last Beacon > Build Character Animators**. Select each FBX, open the Rig tab, and confirm the avatar mapping is valid before judging the motion. Press Play after that. Until the controllers exist, the mannequin is shown in its bind pose and hits still use the combat phase, because `UseAnimatorEvents` runs only when a controller is assigned.
 
-1. Create an Animator Controller with parameters `Speed` (float), `IsGrounded`, `IsBlocking`, `IsDodging`, `IsLockedOn`, `IsDead` (bool), `AttackType` (int: 0 none, 1 light, 2 heavy), and `HitReaction` (trigger).
-2. Add states Idle, Walk, Run, Light Attack, Heavy Attack, Dodge Roll, Block, Hit Reaction, and Death. Drive them from those parameters. `Speed` is planar metres per second.
-3. On the light and heavy clips, add animation events `OnAttackWindowOpened` and `OnAttackWindowClosed` on the `AttackWindowRelay` that is already on the player and the enemy.
-4. Call `AttackWindow.UseAnimatorEvents()` from the composition root once those events exist. Until then the relay ignores events that arrive outside the active phase, and `MeleeHitQuery` does not wait for them.
-5. A repeated open event for the same swing id does nothing. Disabling the relay or changing swing closes the window and does not allow that id to open again.
+To replace the model, put another Humanoid FBX in a `Resources` folder and change `ModelResource` on `AnimationConfiguration`. The player and enemy scripts do not name a mesh. A new clip fills an empty slot by setting the clip name and length on that configuration and rebuilding the controllers. Clip events, if you add them by hand, call `OnAttackWindowOpened` and `OnAttackWindowClosed` on `AnimationEventReceiver`. The attack state already calls those methods, and a second open for the same swing is ignored.
 
 ## Saving Prototype_Arena
 

@@ -45,5 +45,21 @@ namespace TheLastBeacon.EditModeTests
             window.CancelIfNot(3);
             Assert.IsFalse(window.IsOpen);
         }
+
+        [Test]
+        public void CloseWhenSwingCannotConnect_CancelsWithoutChangingTheSwingId()
+        {
+            var window = new AttackWindow();
+            window.TryOpen(3);
+
+            window.CloseWhenSwingCannotConnect(true);
+            Assert.IsTrue(window.IsOpenFor(3));
+
+            window.CloseWhenSwingCannotConnect(false);
+
+            Assert.IsFalse(window.IsOpen);
+            Assert.IsFalse(window.TryOpen(3));
+            Assert.IsTrue(window.TryOpen(4));
+        }
     }
 }

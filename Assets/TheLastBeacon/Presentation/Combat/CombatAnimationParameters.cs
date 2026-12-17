@@ -22,6 +22,18 @@ namespace TheLastBeacon.Presentation.Combat
 
         public const string IsDead = "IsDead";
 
+        public const string VerticalSpeed = "VerticalSpeed";
+
+        public const string DodgeDirection = "DodgeDirection";
+
+        public const string IsStunned = "IsStunned";
+
+        public const string Locomotion = "Locomotion";
+
+        public const string BlockPhase = "BlockPhase";
+
+        public const string JustLanded = "JustLanded";
+
         public const int AttackNone = 0;
 
         public const int AttackLight = 1;

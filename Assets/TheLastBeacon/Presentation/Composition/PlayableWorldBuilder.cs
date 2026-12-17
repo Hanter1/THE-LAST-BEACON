@@ -3,6 +3,8 @@ using TheLastBeacon.Application.Movement;
 using TheLastBeacon.Application.Sessions;
 using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Domain.Enemy;
+using TheLastBeacon.Domain.Animation;
+using TheLastBeacon.Presentation.Animation;
 using TheLastBeacon.Presentation.Combat;
 using TheLastBeacon.Presentation.Enemy;
 using TheLastBeacon.Presentation.Player;
@@ -202,8 +204,18 @@ namespace TheLastBeacon.Presentation.Composition
             var playerWindow = new AttackWindow();
             hits.SetGate(playerWindow);
             playerObject.AddComponent<AttackWindowRelay>().Initialize(playerWindow, playerCombat);
+            var playerConfiguration = AnimationConfiguration.CreatePlayer();
             var playerAnimation = playerObject.AddComponent<CombatAnimationDriver>();
-            playerAnimation.Initialize(playerCombat, playerWindow);
+            playerAnimation.Initialize(playerCombat, playerWindow, playerConfiguration);
+            var playerPresenter = playerObject.AddComponent<PlayerAnimatorController>();
+            playerObject.AddComponent<CharacterVisualMount>().Mount(
+                bodyRenderer,
+                playerCombat,
+                playerWindow,
+                playerAnimation,
+                playerPresenter,
+                playerConfiguration);
+            SetLayerRecursively(playerObject, playerLayer);
             var playerFeedback = playerObject.AddComponent<CombatFeedback>();
             playerFeedback.Initialize(playerCombat);
             var lockOn = playerObject.AddComponent<TargetLockOnController>();
@@ -328,8 +340,17 @@ namespace TheLastBeacon.Presentation.Composition
             var window = new AttackWindow();
             hits.SetGate(window);
             enemy.AddComponent<AttackWindowRelay>().Initialize(window, combat);
+            var enemyConfiguration = AnimationConfiguration.CreateEnemy();
             var animation = enemy.AddComponent<CombatAnimationDriver>();
-            animation.Initialize(combat, window);
+            animation.Initialize(combat, window, enemyConfiguration);
+            var enemyPresenter = enemy.AddComponent<PlayerAnimatorController>();
+            enemy.AddComponent<CharacterVisualMount>().Mount(
+                renderer,
+                combat,
+                window,
+                animation,
+                enemyPresenter,
+                enemyConfiguration);
             var feedback = enemy.AddComponent<CombatFeedback>();
             feedback.Initialize(combat);
             var lockable = enemy.AddComponent<LockableCombatant>();

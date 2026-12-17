@@ -21,7 +21,7 @@ namespace TheLastBeacon.Presentation.Enemy
         MeleeHitQuery _hits;
         CombatAnimationDriver _animation;
         CombatFeedback _feedback;
-        Renderer _renderer;
+        Renderer[] _renderers;
         MaterialPropertyBlock _block;
         Vector3 _anchor;
         float _anchorRadius;
@@ -88,7 +88,7 @@ namespace TheLastBeacon.Presentation.Enemy
             _target = target;
             _agent = agent;
             _hits = hits;
-            _renderer = renderer;
+            _renderers = GetComponentsInChildren<Renderer>(true);
             _block = new MaterialPropertyBlock();
             _anchor = transform.position;
             _anchorRadius = anchorRadius;
@@ -157,7 +157,14 @@ namespace TheLastBeacon.Presentation.Enemy
                 _agent.SetDestination(_anchor);
             }
 
-            UrpTint.Apply(_renderer, _block, BodyColor());
+            Color tint = BodyColor();
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] != null)
+                {
+                    UrpTint.Apply(_renderers[i], _block, tint);
+                }
+            }
         }
 
         Color BodyColor()

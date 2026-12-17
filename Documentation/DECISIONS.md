@@ -102,6 +102,16 @@ A real hit that is not blocked sets `StunDuration` (0.35 s on the player) and in
 
 `DodgeDirectionReader` maps the stick to forward, back, left, or right. An idle stick dodges forward, which is the previous facing-yaw dodge. `DodgeTravel` adds that offset to a reference yaw. The reference is the camera yaw when free, and the flat yaw toward the locked target when locked. The yaw is latched for the whole dodge. Stamina cost, cooldown, i-frames, and recovery stay on the dodge `ActionProfile` and `CombatActor`.
 
+## D19. The animator plays a pose, it does not own combat
+
+`AnimationStateBridge` reads `CombatActor` and a locomotion sample and returns an `AnimationPose`. `PlayerAnimatorController` writes that pose. `AnimationEventReceiver` only opens or closes `AttackWindow`. Neither type calls `ReceiveHit`.
+
+The Quaternius packs are CC0. The non-root-motion Unity FBX files are in `Assets/TheLastBeacon/Art/Quaternius/Resources`. Root motion stays off in the import and on the Animator, because `CharacterController` and `NavMeshAgent` already move the bodies. The visual is a child named `Visual`. The controller, the hurt volume, and the agent stay on the root, so another humanoid can replace the FBX without a change to `ThirdPersonPlayer`.
+
+Clips whose length does not match an action are still connected when the active window fits inside the clip. `AttackTimingCheck` records the difference. Slots with no suitable clip stay empty: block start, block end, dodge back, dodge left, dodge right, and stunned. The forward dodge uses `Roll` for every dodge direction. There is no second clip pretending to be a side dodge. The sword in the hand is a scaled cube named `PracticeBlade`, parented to `hand_r` or the Humanoid right hand. `WeaponGrip` can swap that placeholder. No authored sword mesh is in the repository.
+
+`CharacterAnimationBuilder` creates the Humanoid avatar map and the animator controllers when the Editor imports the FBX files. This environment has no Editor, so those controllers are not in the tree yet and the model has not been seen in a Game view.
+
 ## D18. Stamina has one implementation
 
 `Stamina.TrySpend` either takes the full cost or leaves the pool unchanged, so it cannot go negative. `Stamina.Tick` waits `StaminaRegenDelay` after a spend, then adds `StaminaRegenPerSecond` up to the maximum. Light, heavy, dodge, and block costs live only on their `ActionProfile`. The enemy brain reads those same costs before it requests a swing. No presenter keeps a second pool.
