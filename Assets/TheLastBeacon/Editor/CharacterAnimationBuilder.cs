@@ -236,7 +236,7 @@ namespace TheLastBeacon.EditorTools
 
             LeaveWhenIntClears(states, AnimationClipRole.LightAttack, locomotion, CombatAnimationParameters.AttackType);
             LeaveWhenIntClears(states, AnimationClipRole.HeavyAttack, locomotion, CombatAnimationParameters.AttackType);
-            LeaveWhenBoolClears(states, AnimationClipRole.DodgeForward, locomotion, CombatAnimationParameters.IsDodging);
+            LeaveWhenClipEnds(states, AnimationClipRole.DodgeForward, locomotion);
             LeaveWhenBoolClears(states, AnimationClipRole.BlockLoop, locomotion, CombatAnimationParameters.IsBlocking);
             LandFromAir(states, AnimationClipRole.Jump);
             LandFromAir(states, AnimationClipRole.Fall);
@@ -408,7 +408,7 @@ namespace TheLastBeacon.EditorTools
             controller.AddParameter(CombatAnimationParameters.BlockPhase, AnimatorControllerParameterType.Int);
             controller.AddParameter(CombatAnimationParameters.HitReaction, AnimatorControllerParameterType.Trigger);
             controller.AddParameter(CombatAnimationParameters.JustLanded, AnimatorControllerParameterType.Trigger);
-            controller.AddParameter("SwingFit", AnimatorControllerParameterType.Float);
+            controller.AddParameter("RollFinish", AnimatorControllerParameterType.Float);
         }
 
         static bool ControllerIsStale(string path)
@@ -422,7 +422,7 @@ namespace TheLastBeacon.EditorTools
             AnimatorControllerParameter[] parameters = controller.parameters;
             for (int i = 0; i < parameters.Length; i++)
             {
-                if (parameters[i].name == "SwingFit")
+                if (parameters[i].name == "RollFinish")
                 {
                     return false;
                 }
@@ -491,6 +491,21 @@ namespace TheLastBeacon.EditorTools
 
             AnimatorStateTransition transition = When(states[role], locomotion, 0.06f);
             transition.AddCondition(AnimatorConditionMode.IfNot, 0f, parameter);
+        }
+
+        static void LeaveWhenClipEnds(
+            Dictionary<AnimationClipRole, AnimatorState> states,
+            AnimationClipRole role,
+            AnimatorState locomotion)
+        {
+            if (!states.ContainsKey(role))
+            {
+                return;
+            }
+
+            AnimatorStateTransition transition = When(states[role], locomotion, 0.15f);
+            transition.hasExitTime = true;
+            transition.exitTime = 0.96f;
         }
 
         static void LandFromAir(Dictionary<AnimationClipRole, AnimatorState> states, AnimationClipRole role)
