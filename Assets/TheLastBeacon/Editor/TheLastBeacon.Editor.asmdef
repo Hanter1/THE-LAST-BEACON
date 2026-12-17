@@ -1,9 +1,11 @@
 {
   "name": "TheLastBeacon.Editor",
   "rootNamespace": "TheLastBeacon.EditorTools",
-  "references": [
+    "references": [
     "TheLastBeacon.Domain",
-    "TheLastBeacon.Presentation"
+    "TheLastBeacon.Presentation",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
   ],
   "includePlatforms": [
     "Editor"

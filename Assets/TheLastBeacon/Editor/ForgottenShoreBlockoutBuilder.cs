@@ -10,7 +10,9 @@ using UnityEngine.SceneManagement;
 namespace TheLastBeacon.EditorTools
 {
     /// <summary>
-    /// Writes the Forgotten Shore greybox once. Play does not rebuild this geometry.
+    /// Writes the Forgotten Shore gameplay geometry. Materials, the sky, and dressing
+    /// rocks are applied afterwards by <see cref="ForgottenShoreArtPass"/>, so a full
+    /// rebuild does not leave the flat greybox colours in place.
     /// Prototype_Arena is not opened and is not overwritten.
     /// </summary>
     public static class ForgottenShoreBlockoutBuilder
@@ -145,6 +147,7 @@ namespace TheLastBeacon.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
+            ForgottenShoreArtPass.Apply();
             Debug.Log("Saved " + ScenePath + " with cliff height " + ForgottenShoreLayout.Height(0f, -1f).ToString("0.0") + " at the player.");
         }
 
