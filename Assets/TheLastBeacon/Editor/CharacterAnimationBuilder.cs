@@ -10,7 +10,7 @@ using UnityEngine;
 namespace TheLastBeacon.EditorTools
 {
     /// <summary>
-    /// Maps the Quaternius rig to a Humanoid avatar and builds the two animator controllers
+    /// Imports the Quaternius rig as Generic and builds the two animator controllers
     /// from the clips named in <see cref="AnimationConfiguration"/>. Slots with no clip are left empty.
     /// </summary>
     [InitializeOnLoad]
@@ -37,32 +37,6 @@ namespace TheLastBeacon.EditorTools
 
         const string EnemyControllerPath = ArtRoot + "BeaconEnemyAnimator.controller";
 
-        static readonly string[][] HumanMap =
-        {
-            new[] { "Hips", "pelvis" },
-            new[] { "Spine", "spine_01" },
-            new[] { "Chest", "spine_02" },
-            new[] { "UpperChest", "spine_03" },
-            new[] { "Neck", "neck_01" },
-            new[] { "Head", "Head" },
-            new[] { "LeftShoulder", "clavicle_l" },
-            new[] { "LeftUpperArm", "upperarm_l" },
-            new[] { "LeftLowerArm", "lowerarm_l" },
-            new[] { "LeftHand", "hand_l" },
-            new[] { "RightShoulder", "clavicle_r" },
-            new[] { "RightUpperArm", "upperarm_r" },
-            new[] { "RightLowerArm", "lowerarm_r" },
-            new[] { "RightHand", "hand_r" },
-            new[] { "LeftUpperLeg", "thigh_l" },
-            new[] { "LeftLowerLeg", "calf_l" },
-            new[] { "LeftFoot", "foot_l" },
-            new[] { "LeftToes", "ball_l" },
-            new[] { "RightUpperLeg", "thigh_r" },
-            new[] { "RightLowerLeg", "calf_r" },
-            new[] { "RightFoot", "foot_r" },
-            new[] { "RightToes", "ball_r" }
-        };
-
         static bool _building;
 
         void OnPreprocessModel()
@@ -73,12 +47,11 @@ namespace TheLastBeacon.EditorTools
             }
 
             var importer = (ModelImporter)assetImporter;
-            importer.animationType = ModelImporterAnimationType.Human;
+            importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.importAnimation = true;
             importer.optimizeGameObjects = false;
             importer.bakeAxisConversion = true;
-            ApplyHumanMap(importer);
             try
             {
                 ApplyClipSettings(importer);
@@ -132,7 +105,7 @@ namespace TheLastBeacon.EditorTools
             changed |= ReimportIfNeeded(EnemyFbx);
             if (changed)
             {
-                Debug.Log("The Last Beacon: reimporting the character models so they stand upright.");
+                Debug.Log("The Last Beacon: reimporting the character models as Generic so the mesh stays intact.");
             }
 
             return changed;
@@ -147,14 +120,14 @@ namespace TheLastBeacon.EditorTools
             }
 
             if (importer.bakeAxisConversion
-                && importer.animationType == ModelImporterAnimationType.Human
+                && importer.animationType == ModelImporterAnimationType.Generic
                 && !importer.optimizeGameObjects)
             {
                 return false;
             }
 
             importer.bakeAxisConversion = true;
-            importer.animationType = ModelImporterAnimationType.Human;
+            importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.optimizeGameObjects = false;
             importer.SaveAndReimport();
@@ -590,23 +563,6 @@ namespace TheLastBeacon.EditorTools
                     clips[clip.name.Substring(bar + 1)] = clip;
                 }
             }
-        }
-
-        static void ApplyHumanMap(ModelImporter importer)
-        {
-            HumanDescription description = importer.humanDescription;
-            var bones = new HumanBone[HumanMap.Length];
-            for (int i = 0; i < HumanMap.Length; i++)
-            {
-                var bone = new HumanBone();
-                bone.humanName = HumanMap[i][0];
-                bone.boneName = HumanMap[i][1];
-                bone.limit.useDefaultValues = true;
-                bones[i] = bone;
-            }
-
-            description.human = bones;
-            importer.humanDescription = description;
         }
 
         static void ApplyClipSettings(ModelImporter importer)

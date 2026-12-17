@@ -3,35 +3,41 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.Animation
 {
     /// <summary>
-    /// Turns the whole posed rig so the head stays above the feet.
-    /// Quaternius clips are Z-up. The animator writes that pose first, and this
-    /// runs afterwards, on a parent the clip does not rotate.
+    /// One correction after the first posed frame, then it stops.
+    /// Repeating the turn every frame twists a Z-up clip into a pile of limbs.
     /// </summary>
     [DefaultExecutionOrder(10000)]
     public sealed class RigUpright : MonoBehaviour
     {
-        const float UprightDot = 0.98f;
+        const float UprightDot = 0.85f;
 
         Transform _head;
         Transform _footL;
         Transform _footR;
-        bool _gaveUp;
+        int _tries;
 
         void LateUpdate()
         {
-            if (_gaveUp)
-            {
-                return;
-            }
-
+            _tries++;
             if (!ResolveBones())
             {
+                if (_tries > 5)
+                {
+                    enabled = false;
+                }
+
                 return;
             }
 
+            AlignOnce();
+            enabled = false;
+        }
+
+        void AlignOnce()
+        {
             Vector3 feet = (_footL.position + _footR.position) * 0.5f;
             Vector3 bodyUp = _head.position - feet;
-            if (bodyUp.sqrMagnitude < 0.0001f)
+            if (bodyUp.sqrMagnitude < 0.0001f || transform.parent == null)
             {
                 return;
             }
@@ -39,11 +45,6 @@ namespace TheLastBeacon.Presentation.Animation
             if (Vector3.Dot(bodyUp.normalized, Vector3.up) < UprightDot)
             {
                 transform.rotation = Quaternion.FromToRotation(bodyUp, Vector3.up) * transform.rotation;
-            }
-
-            if (transform.parent == null)
-            {
-                return;
             }
 
             Vector3 across = _footR.position - _footL.position;
@@ -54,19 +55,14 @@ namespace TheLastBeacon.Presentation.Animation
             {
                 Vector3 facing = Vector3.Cross(Vector3.up, across.normalized);
                 if (facing.sqrMagnitude > 0.0001f
-                    && Vector3.Dot(facing.normalized, parentForward.normalized) < 0.85f)
+                    && Vector3.Dot(facing.normalized, parentForward.normalized) < 0.5f)
                 {
-                    Quaternion yaw = Quaternion.FromToRotation(facing, parentForward.normalized);
-                    transform.rotation = yaw * transform.rotation;
+                    transform.rotation = Quaternion.FromToRotation(facing, parentForward.normalized) * transform.rotation;
                 }
             }
 
             float lowest = Mathf.Min(_footL.position.y, _footR.position.y);
-            float lift = transform.parent.position.y - lowest;
-            if (Mathf.Abs(lift) > 0.02f)
-            {
-                transform.position += Vector3.up * lift;
-            }
+            transform.position += Vector3.up * (transform.parent.position.y - lowest);
         }
 
         bool ResolveBones()
@@ -74,14 +70,6 @@ namespace TheLastBeacon.Presentation.Animation
             if (_head != null && _footL != null && _footR != null)
             {
                 return true;
-            }
-
-            Animator animator = GetComponentInChildren<Animator>();
-            if (animator != null && animator.isHuman)
-            {
-                _head = animator.GetBoneTransform(HumanBodyBones.Head);
-                _footL = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
-                _footR = animator.GetBoneTransform(HumanBodyBones.RightFoot);
             }
 
             if (_head == null)
@@ -99,23 +87,12 @@ namespace TheLastBeacon.Presentation.Animation
                 _footR = FindNamed(transform, "foot_r");
             }
 
-            if (_head != null && _footL != null && _footR != null)
-            {
-                return true;
-            }
-
-            if (Time.frameCount > 3)
-            {
-                transform.localRotation = transform.localRotation * Quaternion.Euler(-90f, 0f, 0f);
-                _gaveUp = true;
-            }
-
-            return false;
+            return _head != null && _footL != null && _footR != null;
         }
 
         static Transform FindNamed(Transform root, string name)
         {
-            if (root.name == name || root.name.EndsWith(":" + name) || root.name.EndsWith("_" + name))
+            if (root.name == name || root.name.EndsWith(":" + name))
             {
                 return root;
             }
