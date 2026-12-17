@@ -13,8 +13,14 @@ namespace TheLastBeacon.EditorTools
     /// Maps the Quaternius rig to a Humanoid avatar and builds the two animator controllers
     /// from the clips named in <see cref="AnimationConfiguration"/>. Slots with no clip are left empty.
     /// </summary>
+    [InitializeOnLoad]
     public sealed class CharacterAnimationBuilder : AssetPostprocessor
     {
+        static CharacterAnimationBuilder()
+        {
+            EditorApplication.delayCall += () => BuildNow(false);
+        }
+
         const string ArtRoot = "Assets/TheLastBeacon/Art/Quaternius/Resources/";
 
         const string LocomotionFbx = ArtRoot + "UAL1_Standard.fbx";
@@ -65,6 +71,7 @@ namespace TheLastBeacon.EditorTools
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.importAnimation = true;
             importer.optimizeGameObjects = false;
+            importer.bakeAxisConversion = true;
             ApplyHumanMap(importer);
             try
             {

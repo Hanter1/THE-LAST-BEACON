@@ -63,6 +63,7 @@ namespace TheLastBeacon.Presentation.Animation
             GameObject instance = Instantiate(prefab, transform, false);
             instance.name = "Visual";
             StripColliders(instance);
+            StandUpright(instance);
             SetLayer(instance, gameObject.layer);
             if (placeholder != null)
             {
@@ -97,6 +98,59 @@ namespace TheLastBeacon.Presentation.Animation
             _socket = animator.gameObject.AddComponent<WeaponSocket>();
             _socket.Attach(animator, configuration);
             HasModel = true;
+        }
+
+        /// <summary>
+        /// The Quaternius Unity export is Z-up. Imported without a baked conversion, the
+        /// bind pose lies on the floor. Pick the pitch that makes the mesh tallest and
+        /// keeps its volume above the feet, then plant the lowest vertex on the parent.
+        /// </summary>
+        static void StandUpright(GameObject instance)
+        {
+            Transform visual = instance.transform;
+            if (visual.parent == null)
+            {
+                return;
+            }
+
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0)
+            {
+                return;
+            }
+
+            Quaternion imported = visual.localRotation;
+            float bestScore = float.NegativeInfinity;
+            Quaternion best = imported;
+            float[] pitches = { 0f, 90f, -90f, 180f };
+            for (int i = 0; i < pitches.Length; i++)
+            {
+                visual.localRotation = imported * Quaternion.Euler(pitches[i], 0f, 0f);
+                Bounds bounds = Encapsulate(renderers);
+                float above = bounds.center.y - visual.parent.position.y;
+                float score = bounds.size.y + (above * 0.25f);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = visual.localRotation;
+                }
+            }
+
+            visual.localRotation = best;
+            Bounds planted = Encapsulate(renderers);
+            float lift = visual.parent.position.y - planted.min.y;
+            visual.position += Vector3.up * lift;
+        }
+
+        static Bounds Encapsulate(Renderer[] renderers)
+        {
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                bounds.Encapsulate(renderers[i].bounds);
+            }
+
+            return bounds;
         }
 
         static void StripColliders(GameObject root)
