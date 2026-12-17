@@ -2931,7 +2931,7 @@ MonoBehaviour:
   _enemySpawn: {fileID: 1978839282}
   _lookTarget: {fileID: 1401579987}
   _walkableRoot: {fileID: 632219144}
-  _cameraPitchDegrees: -8
+  _cameraPitchDegrees: 15
 --- !u!114 &742190121
 MonoBehaviour:
   m_ObjectHideFlags: 0

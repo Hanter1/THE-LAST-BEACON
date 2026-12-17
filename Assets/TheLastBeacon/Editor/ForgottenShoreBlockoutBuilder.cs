@@ -141,7 +141,8 @@ namespace TheLastBeacon.EditorTools
 
             systems.gameObject.AddComponent<GameBootstrap>();
             var space = systems.gameObject.AddComponent<BlockoutPlaySpace>();
-            space.Bind(playerSpawn, enemySpawn, lanternAnchor, environment.gameObject, -8f);
+            // 15 looks down onto both fighters. -8 looked up into the bowl wall.
+            space.Bind(playerSpawn, enemySpawn, lanternAnchor, environment.gameObject, 15f);
             CreateFallZone(gameplay, playerSpawn);
 
             EditorSceneManager.MarkSceneDirty(scene);
