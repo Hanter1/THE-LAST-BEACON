@@ -10,6 +10,8 @@ namespace TheLastBeacon.Presentation.Animation
     /// </summary>
     public sealed class PlayerAnimatorController : MonoBehaviour
     {
+        const float SpeedBlendSeconds = 0.12f;
+
         readonly HashSet<string> _parameters = new HashSet<string>();
         Animator _animator;
 
@@ -47,7 +49,7 @@ namespace TheLastBeacon.Presentation.Animation
                 return;
             }
 
-            SetFloat(CombatAnimationParameters.Speed, pose.Speed);
+            SetDampedFloat(CombatAnimationParameters.Speed, pose.Speed, SpeedBlendSeconds);
             SetFloat(CombatAnimationParameters.VerticalSpeed, pose.VerticalSpeed);
             SetBool(CombatAnimationParameters.IsGrounded, pose.IsGrounded);
             SetBool(CombatAnimationParameters.IsBlocking, pose.IsBlocking);
@@ -75,6 +77,14 @@ namespace TheLastBeacon.Presentation.Animation
             if (_parameters.Contains(name))
             {
                 _animator.SetFloat(name, value);
+            }
+        }
+
+        void SetDampedFloat(string name, float value, float dampSeconds)
+        {
+            if (_parameters.Contains(name))
+            {
+                _animator.SetFloat(name, value, dampSeconds, Time.deltaTime);
             }
         }
 
