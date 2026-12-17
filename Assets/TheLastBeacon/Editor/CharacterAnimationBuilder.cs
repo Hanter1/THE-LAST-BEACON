@@ -21,6 +21,7 @@ namespace TheLastBeacon.EditorTools
             EditorApplication.delayCall += () =>
             {
                 bool reimported = EnsureBakedAxis();
+                reimported |= EnsureLocomotionLoops();
                 BuildNow(reimported);
             };
         }
@@ -132,6 +133,44 @@ namespace TheLastBeacon.EditorTools
             importer.optimizeGameObjects = false;
             importer.SaveAndReimport();
             return true;
+        }
+
+        /// <summary>
+        /// Walk, idle, sprint, and the fall loop were imported once-through.
+        /// The clip name in the file is "Armature|Walk_Loop", so an exact match
+        /// on "Walk_Loop" never turned looping on. The step played, then the legs
+        /// held the last frame while the body kept moving.
+        /// </summary>
+        static bool EnsureLocomotionLoops()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || !LocomotionClipNeedsLoop())
+            {
+                return false;
+            }
+
+            var importer = AssetImporter.GetAtPath(LocomotionFbx) as ModelImporter;
+            if (importer == null)
+            {
+                return false;
+            }
+
+            // OnPreprocessModel often sees no takes yet, so the loop flags have to be
+            // written onto the importer here, where defaultClipAnimations is filled in.
+            ApplyClipSettings(importer);
+            importer.SaveAndReimport();
+            return true;
+        }
+
+        static bool LocomotionClipNeedsLoop()
+        {
+            Dictionary<string, AnimationClip> clips = LoadClips();
+            AnimationClip walk;
+            if (!clips.TryGetValue("Walk_Loop", out walk))
+            {
+                return false;
+            }
+
+            return !AnimationUtility.GetAnimationClipSettings(walk).loopTime;
         }
 
         public static void BuildNow(bool force)
@@ -620,11 +659,7 @@ namespace TheLastBeacon.EditorTools
 
             for (int i = 0; i < clips.Length; i++)
             {
-                bool loop = clips[i].name == "Idle_Loop"
-                    || clips[i].name == "Walk_Loop"
-                    || clips[i].name == "Sprint_Loop"
-                    || clips[i].name == "Jump_Loop";
-                clips[i].loopTime = loop;
+                clips[i].loopTime = ClipShouldLoop(clips[i].name);
                 clips[i].lockRootRotation = true;
                 clips[i].lockRootHeightY = true;
                 clips[i].keepOriginalOrientation = true;
@@ -633,6 +668,33 @@ namespace TheLastBeacon.EditorTools
             }
 
             importer.clipAnimations = clips;
+        }
+
+        static bool ClipShouldLoop(string clipName)
+        {
+            return BindingLoops(AnimationConfiguration.CreatePlayer(), clipName)
+                || BindingLoops(AnimationConfiguration.CreateEnemy(), clipName);
+        }
+
+        static bool BindingLoops(AnimationConfiguration configuration, string clipName)
+        {
+            string name = clipName;
+            int bar = name.LastIndexOf('|');
+            if (bar >= 0 && bar < name.Length - 1)
+            {
+                name = name.Substring(bar + 1);
+            }
+
+            for (int i = 0; i < configuration.Clips.Count; i++)
+            {
+                AnimationClipBinding binding = configuration.Clips[i];
+                if (binding.IsAssigned && binding.Loop && binding.ClipName == name)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         static bool IsQuaternius(string path)

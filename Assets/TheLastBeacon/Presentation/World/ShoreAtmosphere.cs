@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace TheLastBeacon.Presentation.World
 {
@@ -10,11 +11,12 @@ namespace TheLastBeacon.Presentation.World
     /// </summary>
     public sealed class ShoreAtmosphere : MonoBehaviour
     {
-        [SerializeField] Color _fogColor = new Color(0.56f, 0.61f, 0.66f, 1f);
-        [SerializeField] float _fogDensity = 0.0075f;
-        [SerializeField] Color _skyColor = new Color(0.48f, 0.54f, 0.60f, 1f);
-        [SerializeField] Color _equatorColor = new Color(0.34f, 0.36f, 0.38f, 1f);
-        [SerializeField] Color _groundColor = new Color(0.17f, 0.16f, 0.15f, 1f);
+        [SerializeField] Color _fogColor = new Color(0.50f, 0.55f, 0.62f, 1f);
+        [SerializeField] float _fogDensity = 0.0058f;
+        [SerializeField] Color _skyColor = new Color(0.46f, 0.52f, 0.58f, 1f);
+        [SerializeField] Color _equatorColor = new Color(0.32f, 0.34f, 0.36f, 1f);
+        [SerializeField] Color _groundColor = new Color(0.16f, 0.16f, 0.15f, 1f);
+        [SerializeField] Material _skybox;
 
         public Color FogColor
         {
@@ -28,7 +30,7 @@ namespace TheLastBeacon.Presentation.World
 
         public void Apply()
         {
-            RenderSettings.skybox = null;
+            RenderSettings.skybox = _skybox;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = _skyColor;
             RenderSettings.ambientEquatorColor = _equatorColor;
@@ -41,8 +43,15 @@ namespace TheLastBeacon.Presentation.World
             Camera camera = Camera.main;
             if (camera != null)
             {
-                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.clearFlags = _skybox != null
+                    ? CameraClearFlags.Skybox
+                    : CameraClearFlags.SolidColor;
                 camera.backgroundColor = _fogColor;
+                UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
+                if (data != null)
+                {
+                    data.renderPostProcessing = true;
+                }
             }
         }
     }

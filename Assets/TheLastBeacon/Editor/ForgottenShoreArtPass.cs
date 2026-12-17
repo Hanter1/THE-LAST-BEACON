@@ -1,0 +1,820 @@
+using System;
+using System.IO;
+using TheLastBeacon.Presentation.World;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace TheLastBeacon.EditorTools
+{
+    /// <summary>
+    /// Re-runnable visual build for the shore. It assigns the CC0 materials,
+    /// keeps the lighthouse readable through the fog, and replaces the dressing
+    /// rocks. Gameplay colliders, spawns, and the heightfield vertices stay put.
+    /// </summary>
+    public static class ForgottenShoreArtPass
+    {
+        const string ScenePath = "Assets/_Project/Scenes/Levels/ForgottenShore_Blockout.unity";
+        const string ArtRoot = "Assets/_Project/Art/Environment/ForgottenShore";
+        const string BoulderFolder = ArtRoot + "/Rocks";
+
+        const float PathHalfWidth = 2.8f;
+        const float PathGap = 0.55f;
+        const float CombatRadius = 11f;
+        const float PlinthRadius = 2.7f;
+
+        readonly struct DressingRock
+        {
+            public DressingRock(string name, float x, float z, float radius, int seed, float yaw)
+            {
+                Name = name;
+                X = x;
+                Z = z;
+                Radius = radius;
+                Seed = seed;
+                Yaw = yaw;
+            }
+
+            public string Name { get; }
+
+            public float X { get; }
+
+            public float Z { get; }
+
+            public float Radius { get; }
+
+            public int Seed { get; }
+
+            public float Yaw { get; }
+        }
+
+        static readonly DressingRock[] Boulders =
+        {
+            new DressingRock("Boulder_CliffWest", -13.5f, 36f, 1.55f, 3, 18f),
+            new DressingRock("Boulder_CliffWestLow", -14.2f, 18f, 1.15f, 5, 40f),
+            new DressingRock("Boulder_ShoreSouth", -11f, -8f, 1.35f, 7, 12f),
+            new DressingRock("Boulder_ShoreSouthEast", 8f, -10f, 1.05f, 9, 70f),
+            new DressingRock("Boulder_ShoreEast", 43.5f, 10f, 1.7f, 11, 25f),
+            new DressingRock("Boulder_TowerEast", 9.2f, 53.5f, 1.05f, 17, 30f),
+            new DressingRock("Boulder_TowerWest", -3.4f, 54.5f, 0.9f, 19, 80f),
+            new DressingRock("Boulder_RuinWest", -13.2f, 4.4f, 0.85f, 23, 15f),
+            new DressingRock("Boulder_RuinNorth", -4.6f, 10.4f, 0.7f, 29, 48f),
+            new DressingRock("Boulder_PathUpper", -2.4f, 16.8f, 0.65f, 31, 22f),
+            new DressingRock("Boulder_PathMid", 11.6f, 21.4f, 0.75f, 37, 64f)
+        };
+
+        [MenuItem("The Last Beacon/Build Forgotten Shore Visuals")]
+        [MenuItem("The Last Beacon/Apply Forgotten Shore Art")]
+        public static void Apply()
+        {
+            if (EditorSceneManager.GetActiveScene().path != ScenePath)
+            {
+                throw new InvalidOperationException(
+                    "Open ForgottenShore_Blockout before applying shore art.");
+            }
+
+            PrepareTexture(ArtRoot + "/Textures/RockBoulderDry/rock_boulder_dry_diff_2k.jpg", false, true);
+            PrepareTexture(ArtRoot + "/Textures/RockBoulderDry/rock_boulder_dry_nor_gl_2k.jpg", true, false);
+            PrepareTexture(ArtRoot + "/Textures/RockBoulderDry/rock_boulder_dry_rough_2k.jpg", false, false);
+            PrepareTexture(ArtRoot + "/Textures/RockBoulderCracked/rock_boulder_cracked_diff_2k.jpg", false, true);
+            PrepareTexture(ArtRoot + "/Textures/RockBoulderCracked/rock_boulder_cracked_nor_gl_2k.jpg", true, false);
+            PrepareTexture(ArtRoot + "/Textures/RockBoulderCracked/rock_boulder_cracked_rough_2k.jpg", false, false);
+            PrepareTexture(ArtRoot + "/Textures/DryRiverPebbles/dry_river_pebbles_diff_2k.jpg", false, true);
+            PrepareTexture(ArtRoot + "/Textures/DryRiverPebbles/dry_river_pebbles_nor_gl_2k.jpg", true, false);
+            PrepareTexture(ArtRoot + "/Textures/DryRiverPebbles/dry_river_pebbles_rough_2k.jpg", false, false);
+            PrepareTexture(ArtRoot + "/Textures/Sky/kloofendal_overcast_puresky_2k.hdr", false, false);
+
+            Material stone = SaveStone(
+                "RockBoulderDry",
+                "rock_boulder_dry",
+                1.8f,
+                new Color(0.50f, 0.53f, 0.56f, 1f));
+            Material cracked = SaveStone(
+                "RockBoulderCracked",
+                "rock_boulder_cracked",
+                2.6f,
+                new Color(0.42f, 0.36f, 0.31f, 1f));
+            cracked.SetFloat("_NormalScale", 1.25f);
+            Material pebbles = SaveStone(
+                "DryRiverPebbles",
+                "dry_river_pebbles",
+                2f,
+                new Color(0.55f, 0.56f, 0.54f, 1f));
+            Material sky = SaveSky();
+
+            int assigned = 0;
+            MeshRenderer[] renderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>(
+                FindObjectsInactive.Exclude,
+                FindObjectsSortMode.None);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i].gameObject.scene.path != ScenePath)
+                {
+                    continue;
+                }
+
+                Material next = MaterialFor(renderers[i].gameObject.name, stone, cracked, pebbles);
+                if (next == null)
+                {
+                    continue;
+                }
+
+                renderers[i].sharedMaterial = next;
+                assigned++;
+            }
+
+            ShoreAtmosphere atmosphere = UnityEngine.Object.FindAnyObjectByType<ShoreAtmosphere>();
+            if (atmosphere == null)
+            {
+                throw new InvalidOperationException("ShoreAtmosphere is missing from the shore scene.");
+            }
+
+            SerializedObject serialized = new SerializedObject(atmosphere);
+            serialized.FindProperty("_skybox").objectReferenceValue = sky;
+            serialized.FindProperty("_fogColor").colorValue = new Color(0.50f, 0.55f, 0.62f, 1f);
+            serialized.FindProperty("_fogDensity").floatValue = 0.0058f;
+            serialized.FindProperty("_skyColor").colorValue = new Color(0.46f, 0.52f, 0.58f, 1f);
+            serialized.FindProperty("_equatorColor").colorValue = new Color(0.32f, 0.34f, 0.36f, 1f);
+            serialized.FindProperty("_groundColor").colorValue = new Color(0.16f, 0.16f, 0.15f, 1f);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            atmosphere.Apply();
+            TuneLights();
+            TuneGrade();
+            PolishLighthouse();
+            int boulders = RebuildDressing(stone);
+            RebuildWater();
+
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+            AssetDatabase.SaveAssets();
+            Debug.Log(
+                "Forgotten Shore visuals assigned "
+                + assigned
+                + " renderers, "
+                + boulders
+                + " dressing boulders, and the sea. One grade volume, water has no collider.");
+        }
+
+        static Material MaterialFor(string name, Material stone, Material cracked, Material pebbles)
+        {
+            if (name == "Shaft" || name == "Gallery" || name == "Roof")
+            {
+                return cracked;
+            }
+
+            if (name == "PathRibbon" || name == "ArenaRing")
+            {
+                return pebbles;
+            }
+
+            if (name == "CliffSurface"
+                || name == "Plinth"
+                || name == "Gallery"
+                || name == "StoneRing"
+                || name.StartsWith("Wall_", StringComparison.Ordinal)
+                || name.StartsWith("Outcrop_", StringComparison.Ordinal)
+                || name.StartsWith("Spire_", StringComparison.Ordinal)
+                || name.StartsWith("Slab_", StringComparison.Ordinal))
+            {
+                return stone;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The shaft is a vertical face about 60 m from the spawn, so fog and sky
+        /// ambient lift a pale tint into the cloud colour. A warmer, darker stone
+        /// keeps an old-masonry read, and the lantern stays the warm mark.
+        /// </summary>
+        static void PolishLighthouse()
+        {
+            MeshRenderer[] renderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>(
+                FindObjectsInactive.Exclude,
+                FindObjectsSortMode.None);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i].gameObject.name != "Beacon" || renderers[i].sharedMaterial == null)
+                {
+                    continue;
+                }
+
+                Material lantern = renderers[i].sharedMaterial;
+                if (!lantern.HasProperty("_EmissionColor"))
+                {
+                    continue;
+                }
+
+                lantern.EnableKeyword("_EMISSION");
+                lantern.SetColor("_EmissionColor", new Color(2.4f, 1.2f, 0.42f));
+                lantern.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                EditorUtility.SetDirty(lantern);
+            }
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material window = renderers[i].sharedMaterial;
+                if (window == null || window.name != "Window" || !window.HasProperty("_EmissionColor"))
+                {
+                    continue;
+                }
+
+                window.EnableKeyword("_EMISSION");
+                window.SetColor("_EmissionColor", new Color(1.15f, 0.42f, 0.14f));
+                window.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                EditorUtility.SetDirty(window);
+                break;
+            }
+
+            Light[] lights = UnityEngine.Object.FindObjectsByType<Light>(
+                FindObjectsInactive.Exclude,
+                FindObjectsSortMode.None);
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (lights[i].gameObject.name != "LanternLight")
+                {
+                    continue;
+                }
+
+                lights[i].color = new Color(1f, 0.78f, 0.46f);
+                lights[i].intensity = 5.5f;
+                lights[i].range = 16f;
+                lights[i].shadows = LightShadows.None;
+            }
+        }
+
+        /// <summary>
+        /// Retunes the lights the blockout already created. It does not add any.
+        /// The sun stays soft and low. The fill keeps shadows from going black.
+        /// The bonfire is the warm pool on the plateau. The lantern is local.
+        /// </summary>
+        static void TuneLights()
+        {
+            Light sun = RequireLight("DirectionalLight");
+            sun.type = LightType.Directional;
+            sun.color = new Color(0.74f, 0.80f, 0.88f);
+            sun.intensity = 1.05f;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.68f;
+            sun.transform.rotation = Quaternion.Euler(36f, 148f, 0f);
+
+            Light fill = RequireLight("EnvironmentLighting");
+            fill.type = LightType.Directional;
+            fill.color = new Color(0.50f, 0.58f, 0.68f);
+            fill.intensity = 0.42f;
+            fill.shadows = LightShadows.None;
+            fill.transform.rotation = Quaternion.Euler(14f, -32f, 0f);
+
+            GameObject bonfire = GameObject.Find("Bonfire");
+            if (bonfire == null)
+            {
+                throw new InvalidOperationException("Bonfire is missing from the shore scene.");
+            }
+
+            Transform flame = bonfire.transform.Find("Light");
+            if (flame == null)
+            {
+                throw new InvalidOperationException("Bonfire light is missing.");
+            }
+
+            Light warm = flame.GetComponent<Light>();
+            if (warm == null)
+            {
+                throw new InvalidOperationException("Bonfire light component is missing.");
+            }
+
+            warm.type = LightType.Point;
+            warm.color = new Color(1f, 0.48f, 0.18f);
+            warm.intensity = 7f;
+            warm.range = 12f;
+            warm.shadows = LightShadows.None;
+        }
+
+        static Light RequireLight(string name)
+        {
+            GameObject lightObject = GameObject.Find(name);
+            if (lightObject == null)
+            {
+                throw new InvalidOperationException(name + " is missing from the shore scene.");
+            }
+
+            Light light = lightObject.GetComponent<Light>();
+            if (light == null)
+            {
+                throw new InvalidOperationException(name + " has no Light.");
+            }
+
+            return light;
+        }
+
+        /// <summary>
+        /// One global volume under Lighting/Grade. A second run reuses it and
+        /// writes the same profile. No bloom and no extra lights.
+        /// </summary>
+        static void TuneGrade()
+        {
+            GameObject shore = GameObject.Find("ForgottenShore");
+            if (shore == null)
+            {
+                throw new InvalidOperationException("ForgottenShore root is missing.");
+            }
+
+            Transform lighting = shore.transform.Find("Lighting");
+            if (lighting == null)
+            {
+                throw new InvalidOperationException("Lighting root is missing.");
+            }
+
+            Transform kept = null;
+            for (int i = lighting.childCount - 1; i >= 0; i--)
+            {
+                Transform child = lighting.GetChild(i);
+                if (child.name != "Grade")
+                {
+                    continue;
+                }
+
+                if (kept == null)
+                {
+                    kept = child;
+                }
+                else
+                {
+                    UnityEngine.Object.DestroyImmediate(child.gameObject);
+                }
+            }
+
+            if (kept == null)
+            {
+                var created = new GameObject("Grade");
+                created.transform.SetParent(lighting, false);
+                kept = created.transform;
+            }
+
+            Volume[] volumes = kept.GetComponents<Volume>();
+            Volume volume = volumes.Length > 0 ? volumes[0] : kept.gameObject.AddComponent<Volume>();
+            for (int i = 1; i < volumes.Length; i++)
+            {
+                UnityEngine.Object.DestroyImmediate(volumes[i]);
+            }
+
+            volume.isGlobal = true;
+            volume.priority = 1f;
+            volume.weight = 1f;
+            volume.blendDistance = 0f;
+            volume.sharedProfile = SaveGrade();
+        }
+
+        static VolumeProfile SaveGrade()
+        {
+            EnsureFolder(ArtRoot + "/Volumes");
+            string path = ArtRoot + "/Volumes/ShoreGrade.asset";
+            VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, path);
+            }
+
+            ColorAdjustments color = Component<ColorAdjustments>(profile);
+            color.postExposure.Override(0.05f);
+            color.contrast.Override(8f);
+            color.colorFilter.Override(new Color(0.95f, 0.97f, 1f, 1f));
+            color.hueShift.Override(0f);
+            color.saturation.Override(-12f);
+
+            WhiteBalance balance = Component<WhiteBalance>(profile);
+            balance.temperature.Override(-8f);
+            balance.tint.Override(-1f);
+
+            Tonemapping tone = Component<Tonemapping>(profile);
+            tone.mode.Override(TonemappingMode.Neutral);
+
+            Vignette vignette = Component<Vignette>(profile);
+            vignette.color.Override(Color.black);
+            vignette.intensity.Override(0.12f);
+            vignette.smoothness.Override(0.42f);
+            vignette.rounded.Override(false);
+
+            EditorUtility.SetDirty(profile);
+            return profile;
+        }
+
+        static T Component<T>(VolumeProfile profile) where T : VolumeComponent
+        {
+            if (!profile.TryGet(out T component))
+            {
+                component = profile.Add<T>(true);
+            }
+
+            component.active = true;
+            return component;
+        }
+
+        static void RebuildWater()
+        {
+            GameObject shore = GameObject.Find("ForgottenShore");
+            if (shore == null)
+            {
+                throw new InvalidOperationException("ForgottenShore root is missing.");
+            }
+
+            Transform water = shore.transform.Find("Water");
+            if (water == null)
+            {
+                var created = new GameObject("Water");
+                created.transform.SetParent(shore.transform, false);
+                water = created.transform;
+            }
+
+            water.localPosition = new Vector3(14f, 0f, 27f);
+            water.localRotation = Quaternion.identity;
+            water.localScale = Vector3.one;
+
+            Collider[] colliders = water.GetComponents<Collider>();
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                UnityEngine.Object.DestroyImmediate(colliders[i]);
+            }
+
+            EnsureFolder(ArtRoot + "/Water");
+            Mesh saved = SaveMesh(ArtRoot + "/Water/SeaSurface.asset", BuildWaterMesh());
+            MeshFilter filter = water.GetComponent<MeshFilter>();
+            if (filter == null)
+            {
+                filter = water.gameObject.AddComponent<MeshFilter>();
+            }
+
+            filter.sharedMesh = saved;
+            MeshRenderer renderer = water.GetComponent<MeshRenderer>();
+            if (renderer == null)
+            {
+                renderer = water.gameObject.AddComponent<MeshRenderer>();
+            }
+
+            renderer.sharedMaterial = SaveWater();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = true;
+            if (water.GetComponent<ShoreWater>() == null)
+            {
+                water.gameObject.AddComponent<ShoreWater>();
+            }
+
+            GameObject sea = GameObject.Find("Sea");
+            if (sea != null)
+            {
+                MeshRenderer seaRenderer = sea.GetComponent<MeshRenderer>();
+                if (seaRenderer != null)
+                {
+                    seaRenderer.enabled = false;
+                }
+            }
+        }
+
+        static Mesh BuildWaterMesh()
+        {
+            const int cells = 64;
+            const float half = 170f;
+            const float level = -1.15f;
+            int side = cells + 1;
+            var vertices = new Vector3[side * side];
+            var uvs = new Vector2[vertices.Length];
+            for (int z = 0; z < side; z++)
+            {
+                float v = z / (float)cells;
+                for (int x = 0; x < side; x++)
+                {
+                    float u = x / (float)cells;
+                    int index = (z * side) + x;
+                    vertices[index] = new Vector3(Mathf.Lerp(-half, half, u), level, Mathf.Lerp(-half, half, v));
+                    uvs[index] = new Vector2(u, v);
+                }
+            }
+
+            var triangles = new int[cells * cells * 6];
+            int t = 0;
+            for (int z = 0; z < cells; z++)
+            {
+                for (int x = 0; x < cells; x++)
+                {
+                    int i = (z * side) + x;
+                    triangles[t++] = i;
+                    triangles[t++] = i + side;
+                    triangles[t++] = i + 1;
+                    triangles[t++] = i + 1;
+                    triangles[t++] = i + side;
+                    triangles[t++] = i + side + 1;
+                }
+            }
+
+            var mesh = new Mesh();
+            mesh.name = "SeaSurface";
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt16;
+            mesh.vertices = vertices;
+            mesh.triangles = triangles;
+            mesh.uv = uvs;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static Material SaveWater()
+        {
+            Shader shader = Shader.Find("TheLastBeacon/ShoreWater");
+            if (shader == null)
+            {
+                throw new InvalidOperationException("Shader TheLastBeacon/ShoreWater was not found.");
+            }
+
+            string path = ArtRoot + "/Materials/ShoreWater.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                material.name = "ShoreWater";
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
+            material.SetColor("_DeepColor", new Color(0.020f, 0.040f, 0.050f, 1f));
+            material.SetColor("_ShallowColor", new Color(0.055f, 0.078f, 0.086f, 1f));
+            material.SetColor("_FoamColor", new Color(0.40f, 0.44f, 0.46f, 1f));
+            material.SetColor("_ReflectColor", new Color(0.46f, 0.52f, 0.58f, 1f));
+            material.SetVector("_WaveA", new Vector4(0.32f, 0.20f, 0.45f, 0f));
+            material.SetVector("_WaveB", new Vector4(0.16f, 0.46f, 0.32f, 0f));
+            material.SetVector("_WaveDirA", new Vector4(0.92f, 0.28f, 0f, 0f));
+            material.SetVector("_WaveDirB", new Vector4(-0.22f, 0.88f, 0f, 0f));
+            material.SetFloat("_Smoothness", 0.62f);
+            material.SetFloat("_Specular", 0.35f);
+            material.SetFloat("_FoamDistance", 1.8f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static int RebuildDressing(Material stone)
+        {
+            GameObject shore = GameObject.Find("ForgottenShore");
+            if (shore == null)
+            {
+                throw new InvalidOperationException("ForgottenShore root is missing.");
+            }
+
+            Transform dressing = shore.transform.Find("Dressing");
+            if (dressing == null)
+            {
+                var created = new GameObject("Dressing");
+                created.transform.SetParent(shore.transform, false);
+                dressing = created.transform;
+            }
+
+            if (dressing.parent != shore.transform)
+            {
+                throw new InvalidOperationException("Dressing must stay beside Environment, not under it.");
+            }
+
+            for (int i = dressing.childCount - 1; i >= 0; i--)
+            {
+                UnityEngine.Object.DestroyImmediate(dressing.GetChild(i).gameObject);
+            }
+
+            EnsureFolder(BoulderFolder);
+            for (int i = 0; i < Boulders.Length; i++)
+            {
+                PlaceBoulder(dressing, Boulders[i], stone);
+            }
+
+            RemoveRetiredMeshes();
+            return Boulders.Length;
+        }
+
+        static void RemoveRetiredMeshes()
+        {
+            string[] guids = AssetDatabase.FindAssets("t:Mesh", new[] { BoulderFolder });
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                string name = Path.GetFileNameWithoutExtension(path);
+                bool keep = false;
+                for (int b = 0; b < Boulders.Length; b++)
+                {
+                    if (Boulders[b].Name == name)
+                    {
+                        keep = true;
+                        break;
+                    }
+                }
+
+                if (!keep)
+                {
+                    AssetDatabase.DeleteAsset(path);
+                }
+            }
+        }
+
+        static void PlaceBoulder(Transform dressing, DressingRock rock, Material stone)
+        {
+            RequireClear(rock);
+            Mesh source = ForgottenShoreMeshes.Rock(rock.Name, rock.Radius, rock.Seed);
+            Mesh saved = SaveMesh(BoulderFolder + "/" + rock.Name + ".asset", source);
+            var go = new GameObject(rock.Name);
+            go.transform.SetParent(dressing, false);
+            go.transform.position = ForgottenShoreLayout.Surface(rock.X, rock.Z, -0.12f * rock.Radius);
+            go.transform.rotation = Quaternion.Euler(0f, rock.Yaw, 0f);
+            float widen = 1.08f + ((rock.Seed % 3) * 0.1f);
+            float squash = 0.58f + ((rock.Seed % 4) * 0.06f);
+            go.transform.localScale = new Vector3(widen, squash, 1.12f);
+            var filter = go.AddComponent<MeshFilter>();
+            filter.sharedMesh = saved;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = stone;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            renderer.receiveShadows = true;
+        }
+
+        static void RequireClear(DressingRock rock)
+        {
+            float path = ForgottenShoreLayout.DistanceToPath(rock.X, rock.Z, out _);
+            float pathLimit = PathHalfWidth + rock.Radius + PathGap;
+            if (path < pathLimit)
+            {
+                throw new InvalidOperationException(
+                    rock.Name + " is " + path.ToString("0.00") + " m from the path. It needs " + pathLimit.ToString("0.00") + " m.");
+            }
+
+            float combat = Distance(rock.X, rock.Z, ForgottenShoreLayout.CombatCenter.x, ForgottenShoreLayout.CombatCenter.z);
+            if (combat < CombatRadius + rock.Radius + 0.4f)
+            {
+                throw new InvalidOperationException(rock.Name + " overlaps the combat floor.");
+            }
+
+            float tower = Distance(rock.X, rock.Z, ForgottenShoreLayout.LighthouseFlat.x, ForgottenShoreLayout.LighthouseFlat.z);
+            if (tower < PlinthRadius + rock.Radius + 0.35f)
+            {
+                throw new InvalidOperationException(rock.Name + " overlaps the lighthouse plinth.");
+            }
+
+            float bonfire = Distance(rock.X, rock.Z, ForgottenShoreLayout.BonfireFlat.x, ForgottenShoreLayout.BonfireFlat.z);
+            if (bonfire < 3.6f + rock.Radius)
+            {
+                throw new InvalidOperationException(rock.Name + " overlaps the bonfire.");
+            }
+
+            float player = Distance(rock.X, rock.Z, ForgottenShoreLayout.PlayerFlat.x, ForgottenShoreLayout.PlayerFlat.z);
+            if (player < 2.4f + rock.Radius)
+            {
+                throw new InvalidOperationException(rock.Name + " overlaps the player spawn.");
+            }
+
+            float enemy = Distance(rock.X, rock.Z, ForgottenShoreLayout.EnemyFlat.x, ForgottenShoreLayout.EnemyFlat.z);
+            if (enemy < 2.4f + rock.Radius)
+            {
+                throw new InvalidOperationException(rock.Name + " overlaps the enemy spawn.");
+            }
+
+            if (rock.X < -16.2f || rock.X > 46.4f || rock.Z < -15.8f || rock.Z > 67.8f)
+            {
+                throw new InvalidOperationException(rock.Name + " sits on the fall lip.");
+            }
+        }
+
+        static float Distance(float x, float z, float otherX, float otherZ)
+        {
+            float dx = x - otherX;
+            float dz = z - otherZ;
+            return Mathf.Sqrt((dx * dx) + (dz * dz));
+        }
+
+        static Mesh SaveMesh(string path, Mesh source)
+        {
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing == null)
+            {
+                AssetDatabase.CreateAsset(source, path);
+                return AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            }
+
+            existing.Clear(false);
+            existing.vertices = source.vertices;
+            existing.triangles = source.triangles;
+            existing.uv = source.uv;
+            existing.normals = source.normals;
+            existing.RecalculateBounds();
+            existing.name = source.name;
+            EditorUtility.SetDirty(existing);
+            UnityEngine.Object.DestroyImmediate(source);
+            return existing;
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path))
+            {
+                return;
+            }
+
+            string parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+
+        static Material SaveStone(string materialName, string textureStem, float metres, Color tint)
+        {
+            string folder = textureStem == "dry_river_pebbles"
+                ? "DryRiverPebbles"
+                : textureStem == "rock_boulder_cracked"
+                    ? "RockBoulderCracked"
+                    : "RockBoulderDry";
+            string textureRoot = ArtRoot + "/Textures/" + folder + "/" + textureStem;
+            Shader shader = Shader.Find("TheLastBeacon/ShoreTriplanar");
+            if (shader == null)
+            {
+                throw new InvalidOperationException("Shader TheLastBeacon/ShoreTriplanar was not found.");
+            }
+
+            string path = ArtRoot + "/Materials/" + materialName + ".mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                material.name = materialName;
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
+            material.SetTexture("_BaseMap", LoadTexture(textureRoot + "_diff_2k.jpg"));
+            material.SetTexture("_BumpMap", LoadTexture(textureRoot + "_nor_gl_2k.jpg"));
+            material.SetTexture("_RoughMap", LoadTexture(textureRoot + "_rough_2k.jpg"));
+            material.SetColor("_BaseColor", tint);
+            material.SetFloat("_TileMetres", metres);
+            material.SetFloat("_NormalScale", 1f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Material SaveSky()
+        {
+            Shader shader = Shader.Find("Skybox/Panoramic");
+            if (shader == null)
+            {
+                throw new InvalidOperationException("Shader Skybox/Panoramic was not found.");
+            }
+
+            string path = ArtRoot + "/Materials/OvercastSky.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                material.name = "OvercastSky";
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
+            material.SetTexture("_MainTex", LoadTexture(ArtRoot + "/Textures/Sky/kloofendal_overcast_puresky_2k.hdr"));
+            material.SetFloat("_Mapping", 1f);
+            material.SetFloat("_Exposure", 0.38f);
+            material.SetColor("_Tint", new Color(0.64f, 0.72f, 0.82f, 1f));
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Texture LoadTexture(string path)
+        {
+            Texture texture = AssetDatabase.LoadAssetAtPath<Texture>(path);
+            if (texture == null)
+            {
+                throw new InvalidOperationException("Texture was not imported: " + path);
+            }
+
+            return texture;
+        }
+
+        static void PrepareTexture(string path, bool normalMap, bool sRgb)
+        {
+            string absolute = Path.Combine(
+                Directory.GetParent(Application.dataPath).FullName,
+                path);
+            if (!File.Exists(absolute))
+            {
+                throw new FileNotFoundException("Shore texture is missing.", absolute);
+            }
+
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null)
+            {
+                throw new InvalidOperationException("Texture importer is missing for " + path);
+            }
+
+            bool hdr = path.EndsWith(".hdr", StringComparison.OrdinalIgnoreCase);
+            importer.textureType = normalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            importer.textureShape = TextureImporterShape.Texture2D;
+            importer.sRGBTexture = sRgb && !normalMap && !hdr;
+            importer.mipmapEnabled = true;
+            importer.wrapMode = hdr ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            importer.maxTextureSize = 2048;
+            importer.SaveAndReimport();
+        }
+    }
+}

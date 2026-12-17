@@ -107,7 +107,7 @@ Play Mode was entered on this scene, not from Play Mode into a save.
 
 ## Limits
 
-- Greybox only. One set of URP Lit colours. No cliff texture, no water shader, no final lighthouse.
+- The land, tower, ruins, and path use CC0 stone materials. Dressing boulders and the sea sit beside `Environment` and have no colliders. The lighthouse shape is still the greybox. Fog, the cold sun, and one global grade volume (`Lighting/Grade`) come from the same visual menu. Re-run `The Last Beacon/Build Forgotten Shore Visuals` to restore that look. Do not run `Build Forgotten Shore Blockout` just to refresh materials.
 - The bonfire does not write a save. The checkpoint lasts for this play session.
 - A corner on the path, near (4.5, 22), was about 46 degrees and stopped the controller. The height there is now averaged with its neighbours. The same corner reads about 37 degrees, and a later climb left that spot and gained height along the path. Beside the corridor the raw land is still steeper than 45 degrees. The motor limit was not changed.
 - The NavMesh is baked at play from physics colliders. It is not an asset. The bonfire ring is not carved out of it.
@@ -118,5 +118,5 @@ Play Mode was entered on this scene, not from Play Mode into a save.
 ## Next
 
 1. A person at the keyboard: walk the return from the combat floor, orbit, lock-on, light, heavy, dodge, block.
-2. Art: cliff material, a real tower, foam on `Sea`.
+2. Art still open: a scanned boulder and any collider swap. The material, sky, sea, and grade pass is `ENVIRONMENT_ART_PLAN.md`.
 3. Carve the bonfire out of the NavMesh if the enemy must walk the plateau.
