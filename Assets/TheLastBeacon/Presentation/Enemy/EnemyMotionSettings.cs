@@ -9,7 +9,7 @@ namespace TheLastBeacon.Presentation.Enemy
     public sealed class EnemyMotionSettings
     {
         public EnemyMotionSettings()
-            : this(3.25f, 16f, 480f, 1.25f, 4.5f)
+            : this(3.25f, 16f, 480f, 0.8f, 4.5f)
         {
         }
 

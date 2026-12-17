@@ -84,9 +84,9 @@ Cost is 20 stamina, startup 0.06 s, active i-frames 0.25 s, recovery 0.20 s, tra
 | Mode | Behaviour |
 | --- | --- |
 | Idle | Wait until the target is inside 8 m |
-| Chase | Close until 1.65 m |
+| Chase | Close until 1.25 m |
 | Telegraph | Hold `TelegraphDuration` (0.30 s). No hit window |
-| Attack | Press light under 1.20 m, otherwise heavy, once |
+| Attack | Press light under 1.05 m, otherwise heavy, once |
 | Recovery | Wait until the actor is idle and another swing is affordable |
 | Stunned | `StunDuration` 0.55 s after a non-fatal hit, then chase or patrol |
 | Dead | Stay down |

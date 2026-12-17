@@ -63,10 +63,46 @@ namespace TheLastBeacon.Presentation.Animation
 
             WeaponGrip grip = _configuration.FindWeapon(weaponId);
             Current = grip;
-            transform.localPosition = new Vector3(grip.LocalX, grip.LocalY, grip.LocalZ);
-            transform.localRotation = Quaternion.Euler(grip.EulerX, grip.EulerY, grip.EulerZ);
+            Seat(grip);
             EnsureBlade();
             _blade.localScale = new Vector3(grip.ScaleX, grip.ScaleY, grip.ScaleZ);
+        }
+
+        /// <summary>
+        /// Points the long axis of the blade from the hand toward the first finger.
+        /// The grip angles are only the fallback when that finger bone is missing.
+        /// </summary>
+        void Seat(WeaponGrip grip)
+        {
+            Transform hand = transform.parent;
+            Transform finger = null;
+            if (hand != null)
+            {
+                finger = FindRecursive(hand, "middle_01_r");
+                if (finger == null)
+                {
+                    finger = FindRecursive(hand, "index_01_r");
+                }
+            }
+
+            if (hand == null || finger == null)
+            {
+                transform.localPosition = new Vector3(grip.LocalX, grip.LocalY, grip.LocalZ);
+                transform.localRotation = Quaternion.Euler(grip.EulerX, grip.EulerY, grip.EulerZ);
+                return;
+            }
+
+            Vector3 along = hand.InverseTransformPoint(finger.position);
+            if (along.sqrMagnitude < 0.0001f)
+            {
+                transform.localRotation = Quaternion.Euler(grip.EulerX, grip.EulerY, grip.EulerZ);
+                transform.localPosition = new Vector3(grip.LocalX, grip.LocalY, grip.LocalZ);
+                return;
+            }
+
+            along.Normalize();
+            transform.localRotation = Quaternion.FromToRotation(Vector3.forward, along);
+            transform.localPosition = along * 0.05f;
         }
 
         void EnsureBlade()
