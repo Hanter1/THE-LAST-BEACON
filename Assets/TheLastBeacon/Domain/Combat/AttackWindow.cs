@@ -61,6 +61,18 @@ namespace TheLastBeacon.Domain.Combat
         }
 
         /// <summary>
+        /// Closes the window when this swing can no longer connect.
+        /// An interrupt does not change the swing id, so <see cref="CancelIfNot"/> would leave it open.
+        /// </summary>
+        public void CloseWhenSwingCannotConnect(bool canConnect)
+        {
+            if (!canConnect && _open)
+            {
+                Cancel();
+            }
+        }
+
+        /// <summary>
         /// Closes a window that belongs to an older swing. The swing that is open now stays open.
         /// </summary>
         public void CancelIfNot(int swingId)

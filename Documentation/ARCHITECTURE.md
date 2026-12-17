@@ -90,7 +90,17 @@ Dodge travel is 3.2 m over the active duration. The direction comes from the sti
 
 `CombatStanceView` reads Idle, LightAttack, HeavyAttack, Blocking, Dodging, Stunned, or Dead from the actor. It does not advance time.
 
-`AttackWindow` is the optional animator gate. One swing id opens once. `MeleeHitQuery` waits for that open only after `UseAnimatorEvents()`. With no animator, the active phase is still the hit window, and `TryMarkTarget` still rejects a second id. `CombatAnimationDriver` sets Speed, IsGrounded, IsBlocking, IsDodging, IsLockedOn, AttackType, HitReaction, and IsDead when a controller is present, and does nothing when it is not. `CombatFeedback` plays a short generated tone, a small flash, and a floating number. A block uses a higher tone. A dodge leaves a brief ghost.
+`AttackWindow` is the optional animator gate. One swing id opens once. `MeleeHitQuery` waits for that open only after `UseAnimatorEvents()`. With no animator, the active phase is still the hit window, and `TryMarkTarget` still rejects a second id. `CloseWhenSwingCannotConnect` closes a window whose swing id did not change, which is what an interrupt does. `CombatFeedback` plays a short generated tone, a small flash, and a floating number. A block uses a higher tone. A dodge leaves a brief ghost.
+
+## Animation
+
+`AnimationStateBridge` in Domain reads the actor and a speed sample and returns an `AnimationPose`. `CombatAnimationDriver` owns that bridge. `PlayerAnimatorController` writes the pose into the animator and skips parameters the controller does not have. The animator does not choose a phase and does not call `ReceiveHit`.
+
+`CharacterVisualMount` instantiates a model from `Resources` as a child named `Visual`. The `CharacterController` and the `NavMeshAgent` stay on the root. Colliders on the imported model are removed so the camera obstacle filter does not hit the mesh. The player visual is on the Player layer, which the camera already ignores. `applyRootMotion` is forced off. If the resource is missing, the capsule renderer stays. The existing body tint is applied to every renderer under the root, including the mannequin.
+
+`AnimationConfiguration` names the clip for each slot. Empty slots are Block Start, Block End, Dodge Backward, Dodge Left, Dodge Right, and Stunned. `CharacterAnimationBuilder` maps the Quaternius bone names onto a Humanoid avatar and builds `BeaconPlayerAnimator` and `BeaconEnemyAnimator` after the FBX files import. Attack states carry `AttackWindowStateBehaviour`, which calls `AnimationEventReceiver` at the normalized times from `AttackTimingCheck` and calls `OnAttackInterrupted` when the state exits. The same receiver methods are the animation-event names. A second open for one swing id does nothing.
+
+`WeaponSocket` parents a placeholder cube, `PracticeBlade`, to `hand_r` or `HumanBodyBones.RightHand`. `Equip` swaps `practice` and `practice-long`. There is no authored sword mesh.
 
 The player body has a `Hurtbox`. The test enemy is the body the player strikes. Its own `MeleeHitQuery` uses the same mark-once rule against the player.
 
@@ -123,7 +133,10 @@ Assets/TheLastBeacon/Application/Combat
 Assets/TheLastBeacon/Infrastructure/Input/Resources/PlayerInputActions.inputactions
 Assets/TheLastBeacon/Presentation/Player
 Assets/TheLastBeacon/Presentation/Combat
+Assets/TheLastBeacon/Presentation/Animation
 Assets/TheLastBeacon/Presentation/Enemy
+Assets/TheLastBeacon/Art/Quaternius
+Assets/TheLastBeacon/Editor
 Assets/TheLastBeacon/Presentation/UI
 Assets/TheLastBeacon/Presentation/Composition
 Assets/TheLastBeacon/Tests/EditMode
@@ -136,7 +149,7 @@ Assets/Settings/UniversalRenderPipelineGlobalSettings.asset
 
 Edit Mode tests cover health, stamina, damage calculation, dodge state, attack state, lock-on selection, attack windows, dodge direction, combat stance, and the enemy telegraph, recovery, and patrol. A .NET run of those methods is recorded in `API.md`. Play Mode tests cover player movement, enemy damage, and enemy death. The Unity Editor has not run the Play Mode assembly for the lock-on pass, and the lock-on camera has not been watched in a Game view. `DEVELOPMENT.md` has the steps to save `Prototype_Arena.unity`. This tree still does not contain that scene file.
 
-A static read of the assemblies found no reference cycle. Domain references nothing. Application references Domain. Infrastructure references Domain and Application. Presentation references Domain, Application, and Infrastructure. Edit Mode references Domain. Play Mode references Domain and Presentation. Neither test assembly is referenced by gameplay code.
+A static read of the assemblies found no reference cycle. Domain references nothing. Application references Domain. Infrastructure references Domain and Application. Presentation references Domain, Application, and Infrastructure. The Editor assembly references Domain and Presentation and is Editor-only. Edit Mode references Domain. Play Mode references Domain and Presentation. Neither test assembly is referenced by gameplay code. The animator controllers are created by that Editor assembly on import. They were not generated in this tree.
 
 `ThirdPersonPlayer` reads LightAttack, HeavyAttack, Dodge, and Block through `CombatIntentReader`. `TryMarkTarget` records a target id once per damaging active window and rejects the attacker's own id. Domain and Application do not reference `UnityEngine`.
 

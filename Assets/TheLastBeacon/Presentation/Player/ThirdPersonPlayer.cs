@@ -27,12 +27,13 @@ namespace TheLastBeacon.Presentation.Player
         TargetLockOnController _lock;
         CombatAnimationDriver _animation;
         CombatFeedback _feedback;
-        Renderer _bodyRenderer;
+        Renderer[] _renderers;
         MaterialPropertyBlock _bodyBlock;
         Color _bodyColor;
         float _verticalSpeed;
         float _facingYaw;
         float _dodgeTravelYaw;
+        DodgeDirection _dodgeDirection = DodgeDirection.Forward;
         bool _dodgeLatched;
         bool _ready;
 
@@ -98,7 +99,7 @@ namespace TheLastBeacon.Presentation.Player
             _combat = combat;
             _hits = hits;
             _motion = motion;
-            _bodyRenderer = bodyRenderer;
+            _renderers = GetComponentsInChildren<Renderer>(true);
             _bodyBlock = new MaterialPropertyBlock();
             _bodyColor = new Color(0.45f, 0.32f, 0.18f);
             _facingYaw = transform.eulerAngles.y;
@@ -189,7 +190,7 @@ namespace TheLastBeacon.Presentation.Player
             if (_animation != null)
             {
                 float planar = new Vector2(velocity.x, velocity.z).magnitude;
-                _animation.Present(planar, _controller.isGrounded, locked);
+                _animation.Present(planar, _controller.isGrounded, locked, _verticalSpeed, _dodgeDirection);
             }
 
             if (_feedback != null)
@@ -197,7 +198,14 @@ namespace TheLastBeacon.Presentation.Player
                 _feedback.Tick(_combat.DodgeBurst);
             }
 
-            UrpTint.Apply(_bodyRenderer, _bodyBlock, BodyTint());
+            Color tint = BodyTint();
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] != null)
+                {
+                    UrpTint.Apply(_renderers[i], _bodyBlock, tint);
+                }
+            }
         }
 
         void LatchDodge(bool locked)
@@ -215,6 +223,7 @@ namespace TheLastBeacon.Presentation.Player
 
             float referenceYaw = locked ? YawTowardLock() : _camera.YawDegrees;
             DodgeDirection direction = DodgeDirectionReader.Read(_input.Move.X, _input.Move.Y);
+            _dodgeDirection = direction;
             _dodgeTravelYaw = DodgeTravel.YawDegrees(referenceYaw, direction);
             _dodgeLatched = true;
         }

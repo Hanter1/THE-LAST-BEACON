@@ -100,6 +100,52 @@ Light profile: 0.40 / 0.22 / 0.48 s, 12 damage, 8 stamina. Heavy profile: 0.55 /
 
 Player defaults: maximum 100, regen 25 per second, delay 0.70 s. Light 12, heavy 28, dodge 20, block 8. The same `Stamina` instance on the actor is the only pool.
 
+## Animation
+
+`AnimationConfiguration.CreatePlayer` and `CreateEnemy` are the clip lists. A null clip name is an empty slot.
+
+| Role | Player clip | Enemy clip | Length | Source |
+| --- | --- | --- | --- | --- |
+| Idle | Idle_Loop | Idle_Loop | 2.500 s, loop | UAL1 |
+| Walk | Walk_Loop | Walk_Loop | 1.333 s, loop | UAL1 |
+| Run | Sprint_Loop | Sprint_Loop | 0.667 s, loop | UAL1 |
+| Jump | Jump_Start | none | 1.333 s | UAL1 |
+| Fall | Jump_Loop | none | 2.500 s, loop | UAL1 |
+| Landing | Jump_Land | none | 1.267 s | UAL1 |
+| Light attack | Sword_Regular_A | Sword_Attack | 0.433 s / 1.533 s | UAL2 / UAL1 |
+| Heavy attack | Sword_Attack | Sword_Regular_C | 1.533 s / 2.000 s | UAL1 / UAL2 |
+| Block loop | Sword_Block | none | 1.233 s | UAL2 |
+| Dodge forward | Roll | none | 1.467 s | UAL1 |
+| Hit | Hit_Chest | Hit_Chest | 0.333 s | UAL1 |
+| Death | Death01 | Death01 | 2.400 s | UAL1 |
+
+Empty on both: Block Start, Block End, Dodge Backward, Dodge Left, Dodge Right, Stunned. Dodge Backward, Left, and Right are not copies of `Roll`. Every dodge direction still sets `DodgeDirection`, and the one connected state is `DodgeForward`.
+
+Player speed thresholds are idle at or below 0.2, walk around 4.5, run around 7.5. Enemy thresholds are 0.2, 3.25, and 6.5, so a chase at 3.25 plays Walk. Run is in the blend tree above that.
+
+`AttackTimingCheck.Compare` places the hit window at `Startup` and `Startup + Active` on the clip. For the player light clip those normalized times are 0.12/0.433 and 0.30/0.433. The heavy clip uses 0.35/1.533 and 0.57/1.533. Both windows fit. None of the connected clips has the same length as the full action. Combat timings were not changed to match the clips. The enemy light window ends at 0.62 s inside the 1.533 s clip. The enemy heavy window ends at 0.83 s inside the 2.000 s clip.
+
+`AnimationStateBridge.Advance` is the only pose source. `PlayerAnimatorController.Apply` writes it. Parameters:
+
+| Parameter | Type | Values |
+| --- | --- | --- |
+| Speed | float | Planar metres per second |
+| VerticalSpeed | float | Metres per second, negative down |
+| IsGrounded | bool | |
+| IsBlocking | bool | |
+| IsDodging | bool | |
+| IsLockedOn | bool | |
+| IsDead | bool | |
+| IsStunned | bool | |
+| AttackType | int | 0 none, 1 light, 2 heavy |
+| DodgeDirection | int | 0 forward, 1 back, 2 left, 3 right |
+| Locomotion | int | 0 idle, 1 walk, 2 run, 3 jump, 4 fall, 5 landing |
+| BlockPhase | int | 0 none, 1 start, 2 loop, 3 end |
+| HitReaction | trigger | A hit that lost health or was blocked |
+| JustLanded | trigger | The frame the body becomes grounded |
+
+Event flow: the attack state calls `AnimationEventReceiver.OnAttackWindowOpened`, then `OnAttackWindowClosed`, and `OnAttackInterrupted` on exit. A clip event can call the same three names. The receiver calls `AttackWindow` and does not change health. `UseAnimatorEvents` is set only after a controller resource loads. `WeaponGrip` ids on the player are `practice` and `practice-long`. `WeaponSocket.Equip` swaps them. The mesh is a cube.
+
 ## Feedback
 
 `CombatFeedback` watches `ReceivedHitCount`. A real hit plays a 180 Hz tone, a small sphere, and a `TextMesh` number. A blocked hit plays 420 Hz and a blue flash. A dodge burst plays 140 Hz and a short ghost. The clips are generated with `AudioClip.Create`. There is no imported audio asset.
@@ -110,6 +156,6 @@ Player defaults: maximum 100, regen 25 per second, delay 0.70 s. Light 12, heavy
 
 That project compiles `TheLastBeacon.Domain` and the Edit Mode test sources with the .NET SDK and NUnit. It is not the Unity Test Runner.
 
-Result: Passed 47, failed 0, skipped 0.
+Result: Passed 55, failed 0, skipped 0.
 
-Play Mode tests were not run. The lock-on camera, device input, and the NavMesh were not watched in the Editor for this pass.
+Play Mode was not run. The mannequins, the generated animator controllers, the camera, and the weapon grip were not watched in the Editor. `CharacterAnimationBuilder` has not been executed.
