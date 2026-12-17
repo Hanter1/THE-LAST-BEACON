@@ -116,7 +116,7 @@ namespace TheLastBeacon.Presentation.Combat
                 return;
             }
 
-            _animator.SetFloat(CombatAnimationParameters.Speed, pose.Speed);
+            _animator.SetFloat(CombatAnimationParameters.Speed, pose.Speed, 0.12f, Time.deltaTime);
             _animator.SetFloat(CombatAnimationParameters.VerticalSpeed, pose.VerticalSpeed);
             _animator.SetBool(CombatAnimationParameters.IsGrounded, pose.IsGrounded);
             _animator.SetBool(CombatAnimationParameters.IsBlocking, pose.IsBlocking);

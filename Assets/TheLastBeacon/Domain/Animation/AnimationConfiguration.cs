@@ -159,7 +159,7 @@ namespace TheLastBeacon.Domain.Animation
         public static AnimationConfiguration CreatePlayer()
         {
             return new AnimationConfiguration(
-                "UAL1_Standard",
+                "PlayerVisual",
                 "BeaconPlayerAnimator",
                 0.2f,
                 4.5f,
@@ -180,7 +180,7 @@ namespace TheLastBeacon.Domain.Animation
                     Clip(AnimationClipRole.LightAttack, "Sword_Regular_A", 0.433f, false, "UAL2_Standard.fbx"),
                     Clip(AnimationClipRole.HeavyAttack, "Sword_Attack", 1.533f, false, "UAL1_Standard.fbx"),
                     Empty(AnimationClipRole.BlockStart),
-                    Clip(AnimationClipRole.BlockLoop, "Sword_Block", 1.233f, false, "UAL2_Standard.fbx"),
+                    Clip(AnimationClipRole.BlockLoop, "Sword_Block", 1.233f, true, "UAL2_Standard.fbx"),
                     Empty(AnimationClipRole.BlockEnd),
                     Clip(AnimationClipRole.DodgeForward, "Roll", 1.467f, false, "UAL1_Standard.fbx"),
                     Empty(AnimationClipRole.DodgeBackward),
