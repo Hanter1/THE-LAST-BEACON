@@ -156,7 +156,7 @@ namespace TheLastBeacon.Presentation.Animation
                 var material = new Material(shader);
                 if (material.HasProperty("_BaseColor"))
                 {
-                    material.SetColor("_BaseColor", new Color(0.72f, 0.74f, 0.78f));
+                    material.SetColor("_BaseColor", new Color(0.22f, 0.24f, 0.27f));
                 }
 
                 renderer.sharedMaterial = material;
