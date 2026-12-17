@@ -43,7 +43,7 @@ namespace TheLastBeacon.Presentation.Animation
                 _hand = FindHand(animator.transform);
             }
 
-            if (_hand != null)
+            if (CanHold(_hand))
             {
                 transform.SetParent(_hand, false);
             }
@@ -64,7 +64,7 @@ namespace TheLastBeacon.Presentation.Animation
             if (_hand == null && _body != null)
             {
                 _hand = FindHand(_body);
-                if (_hand != null)
+                if (_hand != null && CanHold(_hand))
                 {
                     transform.SetParent(_hand, false);
                 }
@@ -101,6 +101,14 @@ namespace TheLastBeacon.Presentation.Animation
             {
                 AimWithBody();
             }
+        }
+
+        /// <summary>
+        /// The socket is its own object. Parenting the animator to the hand folds the skeleton.
+        /// </summary>
+        bool CanHold(Transform bone)
+        {
+            return bone != null && bone != transform && !bone.IsChildOf(transform);
         }
 
         /// <summary>
