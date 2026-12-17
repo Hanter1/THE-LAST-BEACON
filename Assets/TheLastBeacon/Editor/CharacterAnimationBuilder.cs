@@ -235,10 +235,27 @@ namespace TheLastBeacon.EditorTools
             AddAttackState(states, machine, configuration, clips, tuning, AnimationClipRole.LightAttack, "LightAttack");
             AddAttackState(states, machine, configuration, clips, tuning, AnimationClipRole.HeavyAttack, "HeavyAttack");
             AddClipState(states, machine, configuration, clips, AnimationClipRole.BlockLoop, "Block");
-            AddClipState(states, machine, configuration, clips, AnimationClipRole.DodgeForward, "DodgeForward");
+            AddDodgeState(states, machine, configuration, clips, tuning, AnimationClipRole.DodgeForward, "DodgeForward");
             AddClipState(states, machine, configuration, clips, AnimationClipRole.HitReaction, "HitReaction");
             AddClipState(states, machine, configuration, clips, AnimationClipRole.Death, "Death");
             AnimatorState stunned = machine.AddState("Stunned");
+            stunned.writeDefaultValues = false;
+            AnimationClip stunClip = RequireClip(configuration, clips, AnimationClipRole.Stunned);
+            if (stunClip != null)
+            {
+                stunned.motion = stunClip;
+            }
+            else
+            {
+                AnimationClip flinch = RequireClip(configuration, clips, AnimationClipRole.HitReaction);
+                if (flinch != null)
+                {
+                    stunned.motion = flinch;
+                }
+            }
+
+            ResetTriggerOnEnter clearHit = stunned.AddStateMachineBehaviour<ResetTriggerOnEnter>();
+            clearHit.TriggerName = CombatAnimationParameters.HitReaction;
             states[AnimationClipRole.Stunned] = stunned;
 
             if (states.ContainsKey(AnimationClipRole.Death))
@@ -247,19 +264,20 @@ namespace TheLastBeacon.EditorTools
                     .AddCondition(AnimatorConditionMode.If, 0f, CombatAnimationParameters.IsDead);
             }
 
-            AnimatorStateTransition stun = Any(machine, stunned, 0.05f);
-            stun.AddCondition(AnimatorConditionMode.If, 0f, CombatAnimationParameters.IsStunned);
-            stun.AddCondition(AnimatorConditionMode.IfNot, 0f, CombatAnimationParameters.IsDead);
-
             if (states.ContainsKey(AnimationClipRole.HitReaction))
             {
                 AnimatorStateTransition hit = Any(machine, states[AnimationClipRole.HitReaction], 0.05f);
                 hit.AddCondition(AnimatorConditionMode.If, 0f, CombatAnimationParameters.HitReaction);
                 hit.AddCondition(AnimatorConditionMode.IfNot, 0f, CombatAnimationParameters.IsDead);
+                hit.AddCondition(AnimatorConditionMode.IfNot, 0f, CombatAnimationParameters.IsStunned);
                 AnimatorStateTransition hitDone = When(states[AnimationClipRole.HitReaction], locomotion, 0.08f);
                 hitDone.hasExitTime = true;
                 hitDone.exitTime = 0.9f;
             }
+
+            AnimatorStateTransition stun = Any(machine, stunned, 0.05f);
+            stun.AddCondition(AnimatorConditionMode.If, 0f, CombatAnimationParameters.IsStunned);
+            stun.AddCondition(AnimatorConditionMode.IfNot, 0f, CombatAnimationParameters.IsDead);
 
             WhenBool(locomotion, states, AnimationClipRole.DodgeForward, CombatAnimationParameters.IsDodging, true);
             WhenInt(locomotion, states, AnimationClipRole.LightAttack, CombatAnimationParameters.AttackType, 1);
@@ -275,12 +293,20 @@ namespace TheLastBeacon.EditorTools
 
             LeaveWhenIntClears(states, AnimationClipRole.LightAttack, locomotion, CombatAnimationParameters.AttackType);
             LeaveWhenIntClears(states, AnimationClipRole.HeavyAttack, locomotion, CombatAnimationParameters.AttackType);
-            LeaveWhenClipEnds(states, AnimationClipRole.DodgeForward, locomotion);
+            LeaveWhenBoolClears(states, AnimationClipRole.DodgeForward, locomotion, CombatAnimationParameters.IsDodging);
             LeaveWhenBoolClears(states, AnimationClipRole.BlockLoop, locomotion, CombatAnimationParameters.IsBlocking);
             LandFromAir(states, AnimationClipRole.Jump);
             LandFromAir(states, AnimationClipRole.Fall);
             LeaveWhenGrounded(states, AnimationClipRole.Jump, locomotion);
             LeaveWhenGrounded(states, AnimationClipRole.Fall, locomotion);
+            if (states.ContainsKey(AnimationClipRole.Jump) && states.ContainsKey(AnimationClipRole.Fall))
+            {
+                AnimatorStateTransition falling = When(states[AnimationClipRole.Jump], states[AnimationClipRole.Fall], 0.15f);
+                falling.AddCondition(
+                    AnimatorConditionMode.Equals,
+                    (int)LocomotionMode.Fall,
+                    CombatAnimationParameters.Locomotion);
+            }
             if (states.ContainsKey(AnimationClipRole.Landing))
             {
                 AnimatorStateTransition done = When(states[AnimationClipRole.Landing], locomotion, 0.1f);
@@ -395,6 +421,43 @@ namespace TheLastBeacon.EditorTools
                 "The Last Beacon animation: "
                 + report.Note
                 + " Playback is fit to the action, so the hit is the active slice of that swing.");
+            states[role] = state;
+        }
+
+        static void AddDodgeState(
+            Dictionary<AnimationClipRole, AnimatorState> states,
+            AnimatorStateMachine machine,
+            AnimationConfiguration configuration,
+            Dictionary<string, AnimationClip> clips,
+            CombatTuning tuning,
+            AnimationClipRole role,
+            string stateName)
+        {
+            AnimationClip clip = RequireClip(configuration, clips, role);
+            if (clip == null)
+            {
+                return;
+            }
+
+            SetLoop(clip, false);
+            AnimatorState state = machine.AddState(stateName);
+            state.motion = clip;
+            float action = tuning.Dodge.Startup + tuning.Dodge.Active + tuning.Dodge.Recovery;
+            if (action > 0.05f && clip.length > 0.05f)
+            {
+                state.speed = clip.length / action;
+            }
+
+            Debug.Log(
+                "The Last Beacon animation: "
+                + stateName
+                + " clip is "
+                + clip.length.ToString("0.00")
+                + "s and the dodge action is "
+                + action.ToString("0.00")
+                + "s. Playback speed is "
+                + state.speed.ToString("0.00")
+                + ". Dodge startup, active time, and recovery are unchanged.");
             states[role] = state;
         }
 
