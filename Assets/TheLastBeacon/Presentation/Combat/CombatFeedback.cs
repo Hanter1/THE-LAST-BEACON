@@ -208,17 +208,35 @@ namespace TheLastBeacon.Presentation.Combat
         {
             int rate = 44100;
             int count = Mathf.Max(1, Mathf.RoundToInt(rate * seconds));
-            var clip = AudioClip.Create(name, count, 1, rate, false);
-            var data = new float[count];
-            for (int i = 0; i < count; i++)
-            {
-                float time = i / (float)rate;
-                float envelope = 1f - (i / (float)count);
-                data[i] = Mathf.Sin(2f * Mathf.PI * frequency * time) * envelope * 0.45f;
-            }
+            int cursor = 0;
+            return AudioClip.Create(
+                name,
+                count,
+                1,
+                rate,
+                false,
+                data =>
+                {
+                    for (int i = 0; i < data.Length; i++)
+                    {
+                        int sample = cursor + i;
+                        if (sample >= count)
+                        {
+                            data[i] = 0f;
+                            continue;
+                        }
 
-            clip.SetData(data, 0);
-            return clip;
+                        float time = sample / (float)rate;
+                        float envelope = 1f - (sample / (float)count);
+                        data[i] = Mathf.Sin((2f * Mathf.PI * frequency * time)) * envelope * 0.45f;
+                    }
+
+                    cursor += data.Length;
+                },
+                position =>
+                {
+                    cursor = position;
+                });
         }
     }
 }
