@@ -38,9 +38,9 @@ The Editor is not available here, so it could not create the pipeline, renderer,
 
 The first open on 6000.3.30f1 should be treated as a migration. Re-save if the inspector does not match `DEVELOPMENT.md`.
 
-## D8. No saved scene; tests are written and the Editor has not run them
+## D8. The arena scene stores only the bootstrap; tests are written and the Editor has not run them
 
-A saved `Prototype_Arena` scene is still later. The third-person body and the test enemy are created at play time instead.
+`Assets/Scenes/Prototype_Arena.unity` is one empty `GameBootstrap` with no assigned fields, and Build Settings lists it enabled. The third-person body and the test enemy are still created at play time. This environment has no Editor, so the file has not been opened here. The first open on 6000.3.30f1 may reserialize it.
 
 Edit Mode and Play Mode tests live in `Assets/TheLastBeacon/Tests`. Edit Mode is an Editor-only assembly and calls the Domain types. Play Mode is a separate assembly and drives the composed arena. `InternalsVisibleTo("TheLastBeacon.EditModeTests")` is the only extra visibility, so the health and stamina tests can call the internal pool methods. A .NET SDK run executed those Edit Mode methods against a separate Domain assembly. The Unity Test Runner has not run them, and the Play Mode tests have not been executed. `DEVELOPMENT.md` records the command and the output.
 
@@ -58,7 +58,7 @@ The camera pivot is not the body. Mouse Look yaws and pitches the pivot. The bod
 
 `ThirdPersonCameraSettings` holds yaw and pitch degrees per pixel, pitch limits, distance, shoulder offset, and collision radii. The builder constructs it. There is no settings asset to assign.
 
-No scene file is saved. `PlayableWorldStartup` creates `GameBootstrap` when the open scene has none, and the bootstrap builds a floor, a wall inside the default camera distance, the body, the camera, a runtime NavMesh, and the test enemy. A scene that already contains `GameBootstrap` is not given a second one. The cursor is locked while that bootstrap is alive.
+The saved scene is `Assets/Scenes/Prototype_Arena.unity`: one `GameBootstrap` and nothing else. `PlayableWorldStartup` creates `GameBootstrap` when the open scene has none, and the bootstrap builds a floor, a wall inside the default camera distance, the body, the camera, a runtime NavMesh, and the test enemy. A scene that already contains `GameBootstrap` is not given a second one. The cursor is locked while that bootstrap is alive.
 
 ## D11. Combat rules stay in Domain, volumes stay in Presentation
 
@@ -80,7 +80,7 @@ The Editor is still required to import `com.unity.ai.navigation` and `com.unity.
 
 ## D13. The arena is built at play, and the vitals UI is not a scene reference
 
-`Prototype_Arena.unity` is not in the repository. A hand-written scene YAML for 6000.3.30f1 would still need the Editor to prove it loads, and a Play Mode copy of the hierarchy would drop the runtime NavMesh and the generated materials when play stops. The durable scene is an object with `GameBootstrap` and no assigned fields. `DEVELOPMENT.md` has the Inspector steps to save that scene and add it to Build Settings.
+`Assets/Scenes/Prototype_Arena.unity` is in the repository. It is the empty bootstrap, not a copy of the Play Mode hierarchy: that copy would drop the runtime NavMesh and the generated materials when play stops. The YAML was written without an Editor, so the first open on 6000.3.30f1 still has to prove it loads. `DEVELOPMENT.md` has the Inspector steps if that open does not show one `GameBootstrap` with no fields. Build Settings already lists the scene enabled.
 
 `ArenaVitals` creates `VitalsCanvas` and `PlayerVitalsView`, then passes the player `CombatActor` and the four widgets into `Initialize`. The bars use a 1×1 white sprite and `Image.Type.Filled`. The labels use the built-in `LegacyRuntime.ttf`. There is no `EventSystem`: the readout is not clicked, and `StandaloneInputModule` targets the old input manager, which is off. The canvas is a child of the playable root, so destroying that root removes it.
 
@@ -118,4 +118,4 @@ Clips whose length does not match an action are still connected when the active 
 
 ## D14. The static check did not change gameplay
 
-A read of the assemblies and the combat path found no cycle, no unread LightAttack, HeavyAttack, Dodge, or Block on the player, no second `TryMarkTarget` success for the same id in one swing, and no `UnityEngine` reference in Domain or Application. Those paths stayed as they were. That read did not itself run the camera, device input, the NavMesh, or Play Mode. A later Play session on Unity 6.3 watched them. The Unity Test Runner and `Prototype_Arena.unity` are still open.
+A read of the assemblies and the combat path found no cycle, no unread LightAttack, HeavyAttack, Dodge, or Block on the player, no second `TryMarkTarget` success for the same id in one swing, and no `UnityEngine` reference in Domain or Application. Those paths stayed as they were. That read did not itself run the camera, device input, the NavMesh, or Play Mode. A later Play session on Unity 6.3 watched them. The Unity Test Runner is still open. `Prototype_Arena.unity` is in the tree as the empty bootstrap; this environment has not opened it.

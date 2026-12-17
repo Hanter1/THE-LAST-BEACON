@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Prototype_Arena.unity
+    guid: 9e2b7c41d0a54f6e8b3c1a7d5e9f2c08
   m_configObjects: {}

@@ -1,6 +1,6 @@
 # Architecture
 
-THE LAST BEACON is a third-person 3D Souls-like. This document describes the layering, the player, combat, one test enemy, the arena built at play, and the test assemblies. A saved scene file is not in the repository yet.
+THE LAST BEACON is a third-person 3D Souls-like. This document describes the layering, the player, combat, one test enemy, the arena built at play, and the test assemblies. The saved scene is `Assets/Scenes/Prototype_Arena.unity`: one `GameBootstrap` and no other objects.
 
 ## Audit
 
@@ -37,7 +37,7 @@ Domain and Application must not mention `UnityEngine`, Unity mathematics, or pac
 
 `GameBootstrap` is a scene `MonoBehaviour` with execution order `-1000`. `Awake` calls `Compose`, then `BuildPlayable`. `Update` passes `Time.deltaTime` into `GameSession.Tick`. The body moves in its own `Update`. `OnDestroy` destroys the created objects and disposes the session. The session is not a singleton and is not registered in a service locator. Later behaviours get it from a serialized reference to this component. Do not look it up globally.
 
-`PlayableWorldStartup` runs after the scene loads. If a `GameBootstrap` is already there, it does nothing. If it is not, it creates one. That is how play starts before an arena scene exists.
+`PlayableWorldStartup` runs after the scene loads. If a `GameBootstrap` is already there, it does nothing. If it is not, it creates one. `Prototype_Arena` already has one, so opening that scene does not add a second.
 
 ## State machine
 
@@ -116,7 +116,7 @@ The enemy capsule starts 4.5 m in front of the player, which is inside the detec
 
 ## Arena
 
-Pressing Play builds the arena from `PlayableWorldBuilder`. The scene file is not required for that. `GameBootstrap` has no Inspector fields.
+Pressing Play in `Prototype_Arena` builds the arena from `PlayableWorldBuilder`. The scene file only stores `GameBootstrap`. That component has no Inspector fields.
 
 The walkable surface is the 30 m floor. `NavMeshSurface.BuildNavMesh` runs on that floor plus four Not Walkable blocks: `CameraObstacle` behind the spawn (also the camera collision wall), `ArenaPillar`, `ArenaCrate`, and `ArenaBarrier`. The player, the enemy, the orbit camera, and a directional light are created in the same build. If a Main Camera or a light is already in the scene, that one is reused and the missing one is created.
 
@@ -147,10 +147,10 @@ Assets/Settings/UniversalRenderPipelineGlobalSettings.asset
 
 ## Out of scope here
 
-Edit Mode tests cover health, stamina, damage calculation, dodge state, attack state, lock-on selection, attack windows, dodge direction, combat stance, and the enemy telegraph, recovery, and patrol. A .NET run of those methods is recorded in `API.md`. Play Mode tests cover player movement, enemy damage, and enemy death. The Unity Test Runner has not run either assembly. A Play session in the Editor did watch the lock-on camera, the swings, the block, the roll, the jump, and a fatal hit. `DEVELOPMENT.md` has the steps to save `Prototype_Arena.unity`. This tree still does not contain that scene file.
+Edit Mode tests cover health, stamina, damage calculation, dodge state, attack state, lock-on selection, attack windows, dodge direction, combat stance, and the enemy telegraph, recovery, and patrol. A .NET run of those methods is recorded in `API.md`. Play Mode tests cover player movement, enemy damage, and enemy death. The Unity Test Runner has not run either assembly. A Play session in the Editor did watch the lock-on camera, the swings, the block, the roll, the jump, and a fatal hit. `Assets/Scenes/Prototype_Arena.unity` is in the tree as the empty bootstrap, and `EditorBuildSettings` lists it enabled. This environment has not opened that file.
 
 A static read of the assemblies found no reference cycle. Domain references nothing. Application references Domain. Infrastructure references Domain and Application. Presentation references Domain, Application, and Infrastructure. The Editor assembly references Domain and Presentation and is Editor-only. Edit Mode references Domain. Play Mode references Domain and Presentation. Neither test assembly is referenced by gameplay code. The animator controllers are created by that Editor assembly on import. They are generated in the Editor and are not committed.
 
 `ThirdPersonPlayer` reads LightAttack, HeavyAttack, Dodge, and Block through `CombatIntentReader`. `TryMarkTarget` records a target id once per damaging active window and rejects the attacker's own id. Domain and Application do not reference `UnityEngine`.
 
-What still needs Unity `6000.3.30f1` from here: the Unity Test Runner for the Edit Mode and Play Mode assemblies, and saving `Assets/Scenes/Prototype_Arena.unity`. A Play session on that Editor already compiled the game assemblies, built the animator controllers, and watched input, the camera, the runtime NavMesh, swings, and the enemy chase.
+What still needs Unity `6000.3.30f1` from here: open `Prototype_Arena` once, then the Unity Test Runner for the Edit Mode and Play Mode assemblies. A Play session on that Editor already compiled the game assemblies, built the animator controllers, and watched input, the camera, the runtime NavMesh, swings, and the enemy chase.
