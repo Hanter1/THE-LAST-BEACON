@@ -18,7 +18,11 @@ namespace TheLastBeacon.EditorTools
     {
         static CharacterAnimationBuilder()
         {
-            EditorApplication.delayCall += () => BuildNow(false);
+            EditorApplication.delayCall += () =>
+            {
+                bool reimported = EnsureBakedAxis();
+                BuildNow(reimported);
+            };
         }
 
         const string ArtRoot = "Assets/TheLastBeacon/Art/Quaternius/Resources/";
@@ -26,6 +30,8 @@ namespace TheLastBeacon.EditorTools
         const string LocomotionFbx = ArtRoot + "UAL1_Standard.fbx";
 
         const string CombatFbx = ArtRoot + "UAL2_Standard.fbx";
+
+        const string EnemyFbx = ArtRoot + "Mannequin_F.fbx";
 
         const string PlayerControllerPath = ArtRoot + "BeaconPlayerAnimator.controller";
 
@@ -111,6 +117,48 @@ namespace TheLastBeacon.EditorTools
         public static void RebuildFromMenu()
         {
             BuildNow(true);
+        }
+
+        static bool EnsureBakedAxis()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                return false;
+            }
+
+            bool changed = false;
+            changed |= ReimportIfNeeded(LocomotionFbx);
+            changed |= ReimportIfNeeded(CombatFbx);
+            changed |= ReimportIfNeeded(EnemyFbx);
+            if (changed)
+            {
+                Debug.Log("The Last Beacon: reimporting the character models so they stand upright.");
+            }
+
+            return changed;
+        }
+
+        static bool ReimportIfNeeded(string path)
+        {
+            var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (importer == null)
+            {
+                return false;
+            }
+
+            if (importer.bakeAxisConversion
+                && importer.animationType == ModelImporterAnimationType.Human
+                && !importer.optimizeGameObjects)
+            {
+                return false;
+            }
+
+            importer.bakeAxisConversion = true;
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.optimizeGameObjects = false;
+            importer.SaveAndReimport();
+            return true;
         }
 
         public static void BuildNow(bool force)

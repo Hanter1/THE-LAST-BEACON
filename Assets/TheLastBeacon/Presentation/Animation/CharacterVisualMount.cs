@@ -60,11 +60,13 @@ namespace TheLastBeacon.Presentation.Animation
                 return;
             }
 
-            GameObject instance = Instantiate(prefab, transform, false);
-            instance.name = "Visual";
+            var pivot = new GameObject("Visual");
+            pivot.transform.SetParent(transform, false);
+            GameObject instance = Instantiate(prefab, pivot.transform, false);
+            instance.name = "Model";
             StripColliders(instance);
-            StandUpright(instance);
-            SetLayer(instance, gameObject.layer);
+            pivot.AddComponent<RigUpright>();
+            SetLayer(pivot, gameObject.layer);
             if (placeholder != null)
             {
                 placeholder.enabled = false;
@@ -98,73 +100,6 @@ namespace TheLastBeacon.Presentation.Animation
             _socket = animator.gameObject.AddComponent<WeaponSocket>();
             _socket.Attach(animator, configuration);
             HasModel = true;
-        }
-
-        /// <summary>
-        /// The Quaternius file is Z-up, so the imported bind pose lies on the floor.
-        /// Renderer bounds do not change until the frame ends, so the head and feet
-        /// transforms are what decide the rotation.
-        /// </summary>
-        static void StandUpright(GameObject instance)
-        {
-            Transform visual = instance.transform;
-            if (visual.parent == null)
-            {
-                return;
-            }
-
-            Transform head = FindNamed(visual, "Head");
-            Transform footL = FindNamed(visual, "foot_l");
-            Transform footR = FindNamed(visual, "foot_r");
-            if (head == null || footL == null || footR == null)
-            {
-                visual.localRotation = visual.localRotation * Quaternion.Euler(-90f, 0f, 0f);
-                return;
-            }
-
-            Vector3 feet = (footL.position + footR.position) * 0.5f;
-            Vector3 bodyUp = head.position - feet;
-            if (bodyUp.sqrMagnitude < 0.0001f)
-            {
-                return;
-            }
-
-            visual.rotation = Quaternion.FromToRotation(bodyUp, Vector3.up) * visual.rotation;
-
-            Vector3 across = footR.position - footL.position;
-            across.y = 0f;
-            Vector3 parentForward = visual.parent.forward;
-            parentForward.y = 0f;
-            if (across.sqrMagnitude > 0.0001f && parentForward.sqrMagnitude > 0.0001f)
-            {
-                Vector3 facing = Vector3.Cross(Vector3.up, across.normalized);
-                if (facing.sqrMagnitude > 0.0001f)
-                {
-                    visual.rotation = Quaternion.FromToRotation(facing, parentForward.normalized) * visual.rotation;
-                }
-            }
-
-            feet = (footL.position + footR.position) * 0.5f;
-            visual.position += Vector3.up * (visual.parent.position.y - feet.y);
-        }
-
-        static Transform FindNamed(Transform root, string name)
-        {
-            if (root.name == name)
-            {
-                return root;
-            }
-
-            for (int i = 0; i < root.childCount; i++)
-            {
-                Transform found = FindNamed(root.GetChild(i), name);
-                if (found != null)
-                {
-                    return found;
-                }
-            }
-
-            return null;
         }
 
         static void StripColliders(GameObject root)
