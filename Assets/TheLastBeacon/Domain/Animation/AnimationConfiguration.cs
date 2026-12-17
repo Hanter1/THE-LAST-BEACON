@@ -159,7 +159,7 @@ namespace TheLastBeacon.Domain.Animation
         public static AnimationConfiguration CreatePlayer()
         {
             return new AnimationConfiguration(
-                "UAL1_Standard",
+                "PlayerVisual",
                 "BeaconPlayerAnimator",
                 0.2f,
                 4.5f,
