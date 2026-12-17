@@ -5,15 +5,19 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.Animation
 {
     /// <summary>
-    /// Parents a weapon to the right hand. The blade mesh is a placeholder cube.
+    /// Parents a weapon to the right hand. A loaded sword stays a visual;
+    /// a missing model falls back to the placeholder cube.
     /// </summary>
     public sealed class WeaponSocket : MonoBehaviour
     {
+        const string SwordResource = "RangerSword";
+
         AnimationConfiguration _configuration;
         Transform _blade;
         Transform _body;
         Transform _hand;
         bool _attached;
+        bool _authoredSword;
         int _frames;
 
         public WeaponGrip Current { get; private set; }
@@ -94,9 +98,18 @@ namespace TheLastBeacon.Presentation.Animation
             WeaponGrip grip = _configuration.FindWeapon(weaponId);
             Current = grip;
             EnsureBlade();
-            float length = grip.ScaleZ < 0.7f ? 0.72f : grip.ScaleZ;
-            _blade.localScale = new Vector3(0.07f, 0.07f, length);
-            _blade.localPosition = new Vector3(0f, 0f, length * 0.5f);
+            if (_authoredSword)
+            {
+                _blade.localRotation = Quaternion.identity;
+                _blade.localScale = Vector3.one;
+                _blade.localPosition = new Vector3(0f, 0f, 0.02f);
+            }
+            else
+            {
+                float length = grip.ScaleZ < 0.7f ? 0.72f : grip.ScaleZ;
+                _blade.localScale = new Vector3(0.07f, 0.07f, length);
+                _blade.localPosition = new Vector3(0f, 0f, length * 0.5f);
+            }
             if (_hand != null && _body != null && _frames >= 2)
             {
                 AimWithBody();
@@ -130,13 +143,29 @@ namespace TheLastBeacon.Presentation.Animation
             }
 
             transform.localRotation = Quaternion.FromToRotation(Vector3.forward, localAim.normalized);
-            transform.localPosition = Vector3.zero;
+            transform.localPosition = new Vector3(0.008f, 0f, -0.06f);
         }
 
         void EnsureBlade()
         {
             if (_blade != null)
             {
+                return;
+            }
+
+            GameObject authored = Resources.Load<GameObject>(SwordResource);
+            if (authored != null)
+            {
+                GameObject sword = Instantiate(authored, transform, false);
+                sword.name = "RangerSword";
+                Collider[] colliders = sword.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < colliders.Length; i++)
+                {
+                    Destroy(colliders[i]);
+                }
+
+                _blade = sword.transform;
+                _authoredSword = true;
                 return;
             }
 
