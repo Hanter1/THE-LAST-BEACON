@@ -1,0 +1,9 @@
+﻿<Solution>
+  <Project Path="TheLastBeacon.EditModeTests.csproj" />
+  <Project Path="TheLastBeacon.Domain.csproj" />
+  <Project Path="TheLastBeacon.Application.csproj" />
+  <Project Path="TheLastBeacon.Infrastructure.csproj" />
+  <Project Path="TheLastBeacon.Presentation.csproj" />
+  <Project Path="TheLastBeacon.PlayModeTests.csproj" />
+  <Project Path="TheLastBeacon.Editor.csproj" />
+</Solution>
