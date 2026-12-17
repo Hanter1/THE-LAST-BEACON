@@ -89,19 +89,33 @@ namespace TheLastBeacon.EditorTools
             Material stone = SaveStone(
                 "RockBoulderDry",
                 "rock_boulder_dry",
-                1.8f,
-                new Color(0.50f, 0.53f, 0.56f, 1f));
+                4.6f,
+                new Color(0.58f, 0.60f, 0.63f, 1f));
+            stone.SetFloat("_NormalScale", 1.35f);
+            stone.SetTexture("_DetailMap", LoadTexture(ArtRoot + "/Textures/RockBoulderCracked/rock_boulder_cracked_diff_2k.jpg"));
+            stone.SetFloat("_DetailStrength", 0.4f);
             Material cracked = SaveStone(
                 "RockBoulderCracked",
                 "rock_boulder_cracked",
-                2.6f,
-                new Color(0.42f, 0.36f, 0.31f, 1f));
-            cracked.SetFloat("_NormalScale", 1.25f);
+                3.4f,
+                new Color(0.48f, 0.42f, 0.37f, 1f));
+            cracked.SetFloat("_NormalScale", 1.45f);
             Material pebbles = SaveStone(
                 "DryRiverPebbles",
                 "dry_river_pebbles",
-                2f,
-                new Color(0.55f, 0.56f, 0.54f, 1f));
+                1.35f,
+                new Color(0.56f, 0.54f, 0.50f, 1f));
+            Material path = SaveStone(
+                "PathPebbles",
+                "dry_river_pebbles",
+                1.05f,
+                new Color(0.72f, 0.68f, 0.62f, 1f));
+            path.SetFloat("_NormalScale", 1.2f);
+            path.SetTexture("_DetailMap", LoadTexture(ArtRoot + "/Textures/RockBoulderDry/rock_boulder_dry_diff_2k.jpg"));
+            path.SetFloat("_DetailStrength", 0f);
+            path.SetFloat("_EdgeWidth", 0.32f);
+            path.SetFloat("_EdgeTileMetres", 4.6f);
+            path.SetColor("_EdgeTint", new Color(0.58f, 0.60f, 0.63f, 1f));
             Material sky = SaveSky();
 
             int assigned = 0;
@@ -115,7 +129,7 @@ namespace TheLastBeacon.EditorTools
                     continue;
                 }
 
-                Material next = MaterialFor(renderers[i].gameObject.name, stone, cracked, pebbles);
+                Material next = MaterialFor(renderers[i].gameObject.name, stone, cracked, pebbles, path);
                 if (next == null)
                 {
                     continue;
@@ -133,17 +147,18 @@ namespace TheLastBeacon.EditorTools
 
             SerializedObject serialized = new SerializedObject(atmosphere);
             serialized.FindProperty("_skybox").objectReferenceValue = sky;
-            serialized.FindProperty("_fogColor").colorValue = new Color(0.50f, 0.55f, 0.62f, 1f);
-            serialized.FindProperty("_fogDensity").floatValue = 0.0058f;
-            serialized.FindProperty("_skyColor").colorValue = new Color(0.46f, 0.52f, 0.58f, 1f);
-            serialized.FindProperty("_equatorColor").colorValue = new Color(0.32f, 0.34f, 0.36f, 1f);
-            serialized.FindProperty("_groundColor").colorValue = new Color(0.16f, 0.16f, 0.15f, 1f);
+            serialized.FindProperty("_fogColor").colorValue = new Color(0.68f, 0.72f, 0.78f, 1f);
+            serialized.FindProperty("_fogDensity").floatValue = 0.0062f;
+            serialized.FindProperty("_skyColor").colorValue = new Color(0.52f, 0.58f, 0.66f, 1f);
+            serialized.FindProperty("_equatorColor").colorValue = new Color(0.34f, 0.36f, 0.40f, 1f);
+            serialized.FindProperty("_groundColor").colorValue = new Color(0.12f, 0.13f, 0.14f, 1f);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             atmosphere.Apply();
             TuneLights();
             TuneGrade();
             PolishLighthouse();
-            int boulders = RebuildDressing(stone);
+            int boulders = RebuildDressing(stone, cracked);
+            RebuildPathGrit(stone, cracked);
             RebuildWater();
 
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
@@ -157,31 +172,50 @@ namespace TheLastBeacon.EditorTools
                 + " dressing boulders, and the sea. One grade volume, water has no collider.");
         }
 
-        static Material MaterialFor(string name, Material stone, Material cracked, Material pebbles)
+        static Material MaterialFor(string name, Material stone, Material cracked, Material pebbles, Material path)
         {
             if (name == "Shaft" || name == "Gallery" || name == "Roof")
             {
                 return cracked;
             }
 
-            if (name == "PathRibbon" || name == "ArenaRing")
+            if (name == "PathRibbon")
+            {
+                return path;
+            }
+
+            if (name == "ArenaRing")
             {
                 return pebbles;
             }
 
-            if (name == "CliffSurface"
-                || name == "Plinth"
-                || name == "Gallery"
-                || name == "StoneRing"
-                || name.StartsWith("Wall_", StringComparison.Ordinal)
-                || name.StartsWith("Outcrop_", StringComparison.Ordinal)
-                || name.StartsWith("Spire_", StringComparison.Ordinal)
-                || name.StartsWith("Slab_", StringComparison.Ordinal))
+            if (name.StartsWith("Wall_", StringComparison.Ordinal) || name.StartsWith("Slab_", StringComparison.Ordinal))
+            {
+                return cracked;
+            }
+
+            if (name.StartsWith("Spire_", StringComparison.Ordinal) || name.StartsWith("Outcrop_", StringComparison.Ordinal))
+            {
+                return (NameHash(name) & 1) == 0 ? cracked : stone;
+            }
+
+            if (name == "CliffSurface" || name == "Plinth" || name == "StoneRing")
             {
                 return stone;
             }
 
             return null;
+        }
+
+        static int NameHash(string name)
+        {
+            int hash = 17;
+            for (int i = 0; i < name.Length; i++)
+            {
+                hash = (hash * 31) + name[i];
+            }
+
+            return hash;
         }
 
         /// <summary>
@@ -254,10 +288,10 @@ namespace TheLastBeacon.EditorTools
         {
             Light sun = RequireLight("DirectionalLight");
             sun.type = LightType.Directional;
-            sun.color = new Color(0.74f, 0.80f, 0.88f);
+            sun.color = new Color(0.80f, 0.84f, 0.90f);
             sun.intensity = 1.05f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.68f;
+            sun.shadowStrength = 0.76f;
             sun.transform.rotation = Quaternion.Euler(36f, 148f, 0f);
 
             Light fill = RequireLight("EnvironmentLighting");
@@ -379,14 +413,14 @@ namespace TheLastBeacon.EditorTools
             }
 
             ColorAdjustments color = Component<ColorAdjustments>(profile);
-            color.postExposure.Override(0.05f);
-            color.contrast.Override(8f);
-            color.colorFilter.Override(new Color(0.95f, 0.97f, 1f, 1f));
+            color.postExposure.Override(0f);
+            color.contrast.Override(14f);
+            color.colorFilter.Override(new Color(0.96f, 0.97f, 1f, 1f));
             color.hueShift.Override(0f);
-            color.saturation.Override(-12f);
+            color.saturation.Override(-6f);
 
             WhiteBalance balance = Component<WhiteBalance>(profile);
-            balance.temperature.Override(-8f);
+            balance.temperature.Override(-6f);
             balance.tint.Override(-1f);
 
             Tonemapping tone = Component<Tonemapping>(profile);
@@ -553,7 +587,7 @@ namespace TheLastBeacon.EditorTools
             return material;
         }
 
-        static int RebuildDressing(Material stone)
+        static int RebuildDressing(Material stone, Material cracked)
         {
             GameObject shore = GameObject.Find("ForgottenShore");
             if (shore == null)
@@ -582,11 +616,93 @@ namespace TheLastBeacon.EditorTools
             EnsureFolder(BoulderFolder);
             for (int i = 0; i < Boulders.Length; i++)
             {
-                PlaceBoulder(dressing, Boulders[i], stone);
+                Material material = (Boulders[i].Seed % 2) == 0 ? stone : cracked;
+                PlaceBoulder(dressing, Boulders[i], material);
             }
 
             RemoveRetiredMeshes();
             return Boulders.Length;
+        }
+
+        static void RebuildPathGrit(Material stone, Material cracked)
+        {
+            GameObject shore = GameObject.Find("ForgottenShore");
+            if (shore == null)
+            {
+                throw new InvalidOperationException("ForgottenShore root is missing.");
+            }
+
+            Transform grit = shore.transform.Find("PathGrit");
+            if (grit == null)
+            {
+                var created = new GameObject("PathGrit");
+                created.transform.SetParent(shore.transform, false);
+                grit = created.transform;
+            }
+
+            for (int i = grit.childCount - 1; i >= 0; i--)
+            {
+                UnityEngine.Object.DestroyImmediate(grit.GetChild(i).gameObject);
+            }
+
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(BoulderFolder + "/Boulder_CliffWest.asset");
+            if (mesh == null)
+            {
+                throw new InvalidOperationException("Path grit needs the west cliff boulder mesh.");
+            }
+
+            Vector3 bonfire = ForgottenShoreLayout.BonfireFlat;
+            Vector3 player = ForgottenShoreLayout.PlayerFlat;
+            int index = 0;
+            for (int segment = 0; segment < ForgottenShoreLayout.Path.Length - 1; segment++)
+            {
+                Vector3 a = ForgottenShoreLayout.Path[segment];
+                Vector3 b = ForgottenShoreLayout.Path[segment + 1];
+                Vector3 flat = b - a;
+                flat.y = 0f;
+                float length = flat.magnitude;
+                if (length < 1f)
+                {
+                    continue;
+                }
+
+                Vector3 tangent = flat / length;
+                Vector3 side = Vector3.Cross(Vector3.up, tangent);
+                for (float distance = 2.2f; distance < length - 1.2f; distance += 3.6f)
+                {
+                    float t = distance / length;
+                    Vector3 center = Vector3.Lerp(a, b, t);
+                    for (int hand = -1; hand <= 1; hand += 2)
+                    {
+                        float offset = 2.05f + (((index + hand) & 1) * 0.28f);
+                        float x = center.x + (side.x * hand * offset);
+                        float z = center.z + (side.z * hand * offset);
+                        if (ForgottenShoreLayout.CombatBowlWeight(x, z) > 0.18f)
+                        {
+                            continue;
+                        }
+
+                        if (Distance(x, z, bonfire.x, bonfire.z) < 4.2f || Distance(x, z, player.x, player.z) < 3.2f)
+                        {
+                            continue;
+                        }
+
+                        var chip = new GameObject("PathChip_" + index);
+                        chip.transform.SetParent(grit, false);
+                        chip.transform.position = ForgottenShoreLayout.Surface(x, z, 0.02f);
+                        chip.transform.rotation = Quaternion.Euler(0f, (index * 47f) % 360f, 0f);
+                        float scale = 0.16f + ((index % 3) * 0.05f);
+                        chip.transform.localScale = new Vector3(scale, scale * 0.72f, scale);
+                        MeshFilter filter = chip.AddComponent<MeshFilter>();
+                        filter.sharedMesh = mesh;
+                        MeshRenderer renderer = chip.AddComponent<MeshRenderer>();
+                        renderer.sharedMaterial = (index % 2) == 0 ? stone : cracked;
+                        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                        renderer.receiveShadows = true;
+                        index++;
+                    }
+                }
+            }
         }
 
         static void RemoveRetiredMeshes()
