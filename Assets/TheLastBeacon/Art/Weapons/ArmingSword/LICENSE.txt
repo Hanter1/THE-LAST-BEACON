@@ -1,0 +1,7 @@
+Arming Sword
+Source: https://tevy.dev/models/arming-sword/v1/lod0.glb
+File copyright field: CC0 1.0, https://tevy.dev
+License: CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The model is a one-handed arming sword, about 0.95 m long, with a fullered blade, a straight crossguard, a leather grip, and a wheel pommel.

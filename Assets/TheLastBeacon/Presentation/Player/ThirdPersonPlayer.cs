@@ -4,6 +4,7 @@ using TheLastBeacon.Application.Input;
 using TheLastBeacon.Application.Movement;
 using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Domain.World;
+using TheLastBeacon.Presentation.Animation;
 using TheLastBeacon.Presentation.Combat;
 using UnityEngine;
 
@@ -301,7 +302,7 @@ namespace TheLastBeacon.Presentation.Player
             Color tint = BodyTint();
             for (int i = 0; i < _renderers.Length; i++)
             {
-                if (_renderers[i] != null && _renderers[i].name != "PracticeBlade")
+                if (_renderers[i] != null && _renderers[i].GetComponentInParent<WeaponSocket>() == null)
                 {
                     UrpTint.Apply(_renderers[i], _bodyBlock, tint);
                 }

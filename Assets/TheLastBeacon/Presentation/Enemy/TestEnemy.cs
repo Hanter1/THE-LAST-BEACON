@@ -1,6 +1,7 @@
 using System;
 using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Domain.Enemy;
+using TheLastBeacon.Presentation.Animation;
 using TheLastBeacon.Presentation.Combat;
 using UnityEngine;
 using UnityEngine.AI;
@@ -227,7 +228,7 @@ namespace TheLastBeacon.Presentation.Enemy
             Color tint = BodyColor();
             for (int i = 0; i < _renderers.Length; i++)
             {
-                if (_renderers[i] != null && _renderers[i].name != "PracticeBlade")
+                if (_renderers[i] != null && _renderers[i].GetComponentInParent<WeaponSocket>() == null)
                 {
                     UrpTint.Apply(_renderers[i], _block, tint);
                 }
