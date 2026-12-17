@@ -82,7 +82,7 @@ namespace TheLastBeacon.Domain.Enemy
 
         public static EnemyTuning CreateDefault()
         {
-            return new EnemyTuning(8f, 10f, 1.65f, 0.55f, 8f);
+            return new EnemyTuning(8f, 10f, 1.25f, 0.55f, 8f, 0.30f, 1.05f);
         }
     }
 }

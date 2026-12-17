@@ -15,13 +15,13 @@ namespace TheLastBeacon.EditModeTests
             brain.Tick(0.05f, new EnemySense(true, 5f));
             Assert.AreEqual(EnemyMode.Chase, brain.Mode);
 
-            brain.Tick(0.05f, new EnemySense(true, 1.5f));
+            brain.Tick(0.05f, new EnemySense(true, 1.15f));
             Assert.AreEqual(EnemyMode.Telegraph, brain.Mode);
             Assert.IsTrue(brain.HeavySwing);
             Assert.IsFalse(combat.CanConnectHits);
             Assert.AreEqual(CombatPhase.Idle, combat.Phase);
 
-            brain.Tick(0.31f, new EnemySense(true, 1.5f));
+            brain.Tick(0.31f, new EnemySense(true, 1.15f));
             Assert.AreEqual(EnemyMode.Attack, brain.Mode);
             Assert.AreEqual(CombatKind.HeavyAttack, combat.Kind);
         }

@@ -81,7 +81,7 @@ Nothing created by this builder is a serialized reference you must drag. `ThirdP
 
 Camera feel is `ThirdPersonCameraSettings` (0.12 yaw degrees per pixel, 0.10 pitch, pitch from -30 to 55, distance 4.2). Body speeds are `PlayerMotorTuning` (walk 4.5, sprint 7.5, jump 6.5, gravity -20). Combat numbers are `CombatTuning.CreateDefault`: light 0.12 / 0.18 / 0.28 s, 15 damage, 12 stamina; heavy 0.35 / 0.22 / 0.50 s, 35 damage, 28 stamina; dodge 0.06 / 0.25 / 0.20 s, 20 stamina, invulnerable during the 0.25 s active window, 3.2 m of travel; block 0.10 s startup then held, 0.22 s recovery, 3 chip damage, 8 stamina. Attack cooldown is 0.15 s after recovery. Hurt invulnerability is 0.40 s. Health and stamina are 100, and stamina returns at 25 per second after 0.70 s. The player melee sphere is radius 0.7, 1.15 in front of the body, at height 1.
 
-The enemy is `CombatTuning.CreateEnemy` and `EnemyTuning.CreateDefault`: detect 8, lose 10, attack 1.65, stun 0.55, swing 0.40 / 0.22 / 0.48 s, 12 damage, 8 stamina, cooldown 0.35, hurt i-frames 0.35, health 50. Agent speed is 3.25 and stopping distance is 1.25. Its hit sphere is radius 0.65, 0.9 forward, at height 1.
+The enemy is `CombatTuning.CreateEnemy` and `EnemyTuning.CreateDefault`: detect 8, lose 10, attack 1.25, stun 0.55, swing 0.40 / 0.22 / 0.48 s, 12 damage, 8 stamina, cooldown 0.35, hurt i-frames 0.35, health 50. Agent speed is 3.25 and stopping distance is 0.8. Its hit sphere is radius 0.65, 0.9 forward, at height 1.
 
 ## What was verified
 

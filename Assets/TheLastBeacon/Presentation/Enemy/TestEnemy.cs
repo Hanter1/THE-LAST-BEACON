@@ -128,10 +128,10 @@ namespace TheLastBeacon.Presentation.Enemy
                 if (flat.sqrMagnitude > 0.0001f)
                 {
                     Quaternion look = Quaternion.LookRotation(flat);
-                    transform.rotation = Quaternion.RotateTowards(
-                        transform.rotation,
-                        look,
-                        540f * deltaTime);
+                    bool committed = _brain.Mode == EnemyMode.Telegraph || _brain.Mode == EnemyMode.Attack;
+                    transform.rotation = committed
+                        ? look
+                        : Quaternion.RotateTowards(transform.rotation, look, 540f * deltaTime);
                 }
             }
 
