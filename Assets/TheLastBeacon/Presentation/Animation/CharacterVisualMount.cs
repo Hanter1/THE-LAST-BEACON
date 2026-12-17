@@ -101,9 +101,9 @@ namespace TheLastBeacon.Presentation.Animation
         }
 
         /// <summary>
-        /// The Quaternius Unity export is Z-up. Imported without a baked conversion, the
-        /// bind pose lies on the floor. Pick the pitch that makes the mesh tallest and
-        /// keeps its volume above the feet, then plant the lowest vertex on the parent.
+        /// The Quaternius file is Z-up, so the imported bind pose lies on the floor.
+        /// Renderer bounds do not change until the frame ends, so the head and feet
+        /// transforms are what decide the rotation.
         /// </summary>
         static void StandUpright(GameObject instance)
         {
@@ -113,44 +113,58 @@ namespace TheLastBeacon.Presentation.Animation
                 return;
             }
 
-            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0)
+            Transform head = FindNamed(visual, "Head");
+            Transform footL = FindNamed(visual, "foot_l");
+            Transform footR = FindNamed(visual, "foot_r");
+            if (head == null || footL == null || footR == null)
+            {
+                visual.localRotation = visual.localRotation * Quaternion.Euler(-90f, 0f, 0f);
+                return;
+            }
+
+            Vector3 feet = (footL.position + footR.position) * 0.5f;
+            Vector3 bodyUp = head.position - feet;
+            if (bodyUp.sqrMagnitude < 0.0001f)
             {
                 return;
             }
 
-            Quaternion imported = visual.localRotation;
-            float bestScore = float.NegativeInfinity;
-            Quaternion best = imported;
-            float[] pitches = { 0f, 90f, -90f, 180f };
-            for (int i = 0; i < pitches.Length; i++)
+            visual.rotation = Quaternion.FromToRotation(bodyUp, Vector3.up) * visual.rotation;
+
+            Vector3 across = footR.position - footL.position;
+            across.y = 0f;
+            Vector3 parentForward = visual.parent.forward;
+            parentForward.y = 0f;
+            if (across.sqrMagnitude > 0.0001f && parentForward.sqrMagnitude > 0.0001f)
             {
-                visual.localRotation = imported * Quaternion.Euler(pitches[i], 0f, 0f);
-                Bounds bounds = Encapsulate(renderers);
-                float above = bounds.center.y - visual.parent.position.y;
-                float score = bounds.size.y + (above * 0.25f);
-                if (score > bestScore)
+                Vector3 facing = Vector3.Cross(Vector3.up, across.normalized);
+                if (facing.sqrMagnitude > 0.0001f)
                 {
-                    bestScore = score;
-                    best = visual.localRotation;
+                    visual.rotation = Quaternion.FromToRotation(facing, parentForward.normalized) * visual.rotation;
                 }
             }
 
-            visual.localRotation = best;
-            Bounds planted = Encapsulate(renderers);
-            float lift = visual.parent.position.y - planted.min.y;
-            visual.position += Vector3.up * lift;
+            feet = (footL.position + footR.position) * 0.5f;
+            visual.position += Vector3.up * (visual.parent.position.y - feet.y);
         }
 
-        static Bounds Encapsulate(Renderer[] renderers)
+        static Transform FindNamed(Transform root, string name)
         {
-            Bounds bounds = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++)
+            if (root.name == name)
             {
-                bounds.Encapsulate(renderers[i].bounds);
+                return root;
             }
 
-            return bounds;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindNamed(root.GetChild(i), name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
         }
 
         static void StripColliders(GameObject root)
