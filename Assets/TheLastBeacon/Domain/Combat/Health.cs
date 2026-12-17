@@ -44,5 +44,10 @@ namespace TheLastBeacon.Domain.Combat
             Current -= lost;
             return lost;
         }
+
+        internal void Restore()
+        {
+            Current = Maximum;
+        }
     }
 }

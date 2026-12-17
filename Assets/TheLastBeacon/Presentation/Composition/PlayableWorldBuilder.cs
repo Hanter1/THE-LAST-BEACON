@@ -4,11 +4,13 @@ using TheLastBeacon.Application.Sessions;
 using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Domain.Enemy;
 using TheLastBeacon.Domain.Animation;
+using TheLastBeacon.Domain.World;
 using TheLastBeacon.Presentation.Animation;
 using TheLastBeacon.Presentation.Combat;
 using TheLastBeacon.Presentation.Enemy;
 using TheLastBeacon.Presentation.Player;
 using TheLastBeacon.Presentation.UI;
+using TheLastBeacon.Presentation.World;
 using Unity.AI.Navigation;
 using Unity.Cinemachine;
 using UnityEngine;
@@ -34,7 +36,9 @@ namespace TheLastBeacon.Presentation.Composition
             CombatActor enemyCombat,
             CombatMotionSettings enemyHits,
             EnemyMotionSettings enemyMotion,
-            EnemyTuning enemyTuning)
+            EnemyTuning enemyTuning,
+            RespawnSite respawn,
+            EncounterRoster encounters)
         {
             if (session == null)
             {
@@ -76,6 +80,16 @@ namespace TheLastBeacon.Presentation.Composition
                 throw new ArgumentNullException(nameof(enemyTuning));
             }
 
+            if (respawn == null)
+            {
+                throw new ArgumentNullException(nameof(respawn));
+            }
+
+            if (encounters == null)
+            {
+                throw new ArgumentNullException(nameof(encounters));
+            }
+
             if (playerCombat.Id == enemyCombat.Id)
             {
                 throw new ArgumentException("The player and the enemy need different combat ids.");
@@ -93,46 +107,71 @@ namespace TheLastBeacon.Presentation.Composition
                     "Layer '" + PlayerLayerName + "' is missing from TagManager.");
             }
 
+            BlockoutPlaySpace blockout = BlockoutPlaySpace.FindActive();
+            bool authoredLevel = blockout != null;
+            if (authoredLevel)
+            {
+                blockout.Validate();
+            }
+
             var root = new GameObject("PlayableWorld");
-            var navRoot = new GameObject("RuntimeNavMesh");
-            navRoot.transform.SetParent(root.transform, false);
-            var groundMaterial = CreateLitMaterial(new Color(0.22f, 0.24f, 0.27f));
+            if (authoredLevel)
+            {
+                root.transform.SetParent(blockout.transform, false);
+            }
+
             var playerMaterial = CreateLitMaterial(new Color(0.45f, 0.32f, 0.18f));
-            var obstacleMaterial = CreateLitMaterial(new Color(0.35f, 0.38f, 0.42f));
-            var pillarMaterial = CreateLitMaterial(new Color(0.30f, 0.32f, 0.34f));
-            var crateMaterial = CreateLitMaterial(new Color(0.42f, 0.32f, 0.22f));
+            GameObject navRoot = null;
+            if (!authoredLevel)
+            {
+                navRoot = new GameObject("RuntimeNavMesh");
+                navRoot.transform.SetParent(root.transform, false);
+                var groundMaterial = CreateLitMaterial(new Color(0.22f, 0.24f, 0.27f));
+                var obstacleMaterial = CreateLitMaterial(new Color(0.35f, 0.38f, 0.42f));
+                var pillarMaterial = CreateLitMaterial(new Color(0.30f, 0.32f, 0.34f));
+                var crateMaterial = CreateLitMaterial(new Color(0.42f, 0.32f, 0.22f));
 
-            CreateGround(navRoot.transform, groundMaterial);
-            // Behind the spawn point, inside the default camera distance, so collision
-            // pulls the camera forward on the first frame. Not Walkable, like the other blocks.
-            CreateBlock(
-                navRoot.transform,
-                "CameraObstacle",
-                new Vector3(0f, 1.5f, -2.2f),
-                new Vector3(6f, 3f, 0.6f),
-                obstacleMaterial);
-            CreateBlock(
-                navRoot.transform,
-                "ArenaPillar",
-                new Vector3(4.2f, 1.25f, 1.4f),
-                new Vector3(1.1f, 2.5f, 1.1f),
-                pillarMaterial);
-            CreateBlock(
-                navRoot.transform,
-                "ArenaCrate",
-                new Vector3(-3.6f, 0.55f, 2.4f),
-                new Vector3(1.5f, 1.1f, 1.5f),
-                crateMaterial);
-            CreateBlock(
-                navRoot.transform,
-                "ArenaBarrier",
-                new Vector3(5.2f, 0.7f, 6.4f),
-                new Vector3(2.4f, 1.4f, 0.8f),
-                obstacleMaterial);
+                CreateGround(navRoot.transform, groundMaterial);
+                // Behind the spawn point, inside the default camera distance, so collision
+                // pulls the camera forward on the first frame. Not Walkable, like the other blocks.
+                CreateBlock(
+                    navRoot.transform,
+                    "CameraObstacle",
+                    new Vector3(0f, 1.5f, -2.2f),
+                    new Vector3(6f, 3f, 0.6f),
+                    obstacleMaterial);
+                CreateBlock(
+                    navRoot.transform,
+                    "ArenaPillar",
+                    new Vector3(4.2f, 1.25f, 1.4f),
+                    new Vector3(1.1f, 2.5f, 1.1f),
+                    pillarMaterial);
+                CreateBlock(
+                    navRoot.transform,
+                    "ArenaCrate",
+                    new Vector3(-3.6f, 0.55f, 2.4f),
+                    new Vector3(1.5f, 1.1f, 1.5f),
+                    crateMaterial);
+                CreateBlock(
+                    navRoot.transform,
+                    "ArenaBarrier",
+                    new Vector3(5.2f, 0.7f, 6.4f),
+                    new Vector3(2.4f, 1.4f, 0.8f),
+                    obstacleMaterial);
+            }
 
+            float lookYaw = authoredLevel ? blockout.LookYawDegrees : 0f;
             var playerObject = new GameObject("Player");
             playerObject.transform.SetParent(root.transform, false);
-            playerObject.transform.position = new Vector3(0f, 0.05f, 0f);
+            if (authoredLevel)
+            {
+                playerObject.transform.position = blockout.PlayerSpawn.position;
+                playerObject.transform.rotation = Quaternion.Euler(0f, lookYaw, 0f);
+            }
+            else
+            {
+                playerObject.transform.position = new Vector3(0f, 0.05f, 0f);
+            }
             playerObject.tag = PlayerTagName;
             var controller = playerObject.AddComponent<CharacterController>();
             controller.height = 1.8f;
@@ -163,7 +202,12 @@ namespace TheLastBeacon.Presentation.Composition
             SetLayerRecursively(playerObject, playerLayer);
             var rig = pivotObject.AddComponent<ThirdPersonCameraRig>();
             var cameraSettings = new ThirdPersonCameraSettings();
-            rig.Initialize(cameraSettings, 0f);
+            if (authoredLevel)
+            {
+                cameraSettings.InitialPitchDegrees = blockout.CameraPitchDegrees;
+            }
+
+            rig.Initialize(cameraSettings, lookYaw);
 
             var virtualCameraObject = new GameObject("ThirdPersonCamera");
             virtualCameraObject.transform.SetParent(root.transform, false);
@@ -233,8 +277,25 @@ namespace TheLastBeacon.Presentation.Composition
             player.BindLockOn(lockOn);
             player.BindAnimation(playerAnimation);
             player.BindFeedback(playerFeedback);
-            BuildRuntimeNavMesh(navRoot);
-            CreateTestEnemy(
+            player.BindRespawn(respawn);
+            Vector3 enemySpawn = new Vector3(0f, 0.2f, enemyMotion.SpawnForward);
+            Quaternion enemyFacing = Quaternion.identity;
+            if (authoredLevel)
+            {
+                CarveObstacles(blockout.WalkableRoot);
+                BuildRuntimeNavMesh(
+                    blockout.WalkableRoot,
+                    blockout.PlayerSpawn.position + (Vector3.up * 0.2f),
+                    "player spawn");
+                enemySpawn = blockout.EnemySpawn.position;
+                enemyFacing = blockout.EnemySpawn.rotation;
+            }
+            else
+            {
+                BuildRuntimeNavMesh(navRoot, new Vector3(0f, 0.2f, 0f), "player spawn");
+            }
+
+            TestEnemy enemy = CreateTestEnemy(
                 root.transform,
                 playerObject.transform,
                 playerCombat,
@@ -243,8 +304,28 @@ namespace TheLastBeacon.Presentation.Composition
                 enemyHits,
                 enemyMotion,
                 enemyTuning,
-                lockOn);
+                lockOn,
+                enemySpawn,
+                enemyFacing);
+            encounters.Register(new EnemyEncounterLink(enemy));
+            player.BindEncounter(encounters);
             ArenaVitals.Create(root.transform, playerCombat);
+            if (authoredLevel)
+            {
+                FallZone zone = FallZone.FindActive();
+                if (zone != null)
+                {
+                    zone.Watch(player, respawn, blockout.PlayerSpawn);
+                }
+
+                BonfireMarker marker = BonfireMarker.Find(BonfireMarker.ShoreId);
+                if (marker != null)
+                {
+                    BonfirePromptView prompt = BonfirePromptView.Create(root.transform);
+                    BonfireInteraction interaction = marker.gameObject.AddComponent<BonfireInteraction>();
+                    interaction.Bind(player, session.PlayerInput, respawn, prompt);
+                }
+            }
 
             GameObject createdCamera = EnsureMainCamera();
             GameObject createdLight = EnsureDirectionalLight();
@@ -261,7 +342,29 @@ namespace TheLastBeacon.Presentation.Composition
             ground.GetComponent<Renderer>().sharedMaterial = material;
         }
 
-        static void BuildRuntimeNavMesh(GameObject navRoot)
+        static void CarveObstacles(GameObject walkableRoot)
+        {
+            int notWalkable = NavMesh.GetAreaFromName("Not Walkable");
+            if (notWalkable < 0)
+            {
+                throw new InvalidOperationException("NavMesh area 'Not Walkable' is missing.");
+            }
+
+            ShoreObstacle[] obstacles = walkableRoot.GetComponentsInChildren<ShoreObstacle>(true);
+            for (int i = 0; i < obstacles.Length; i++)
+            {
+                NavMeshModifier modifier = obstacles[i].GetComponent<NavMeshModifier>();
+                if (modifier == null)
+                {
+                    modifier = obstacles[i].gameObject.AddComponent<NavMeshModifier>();
+                }
+
+                modifier.overrideArea = true;
+                modifier.area = notWalkable;
+            }
+        }
+
+        static void BuildRuntimeNavMesh(GameObject navRoot, Vector3 requiredSample, string label)
         {
             var surface = navRoot.AddComponent<NavMeshSurface>();
             surface.collectObjects = CollectObjects.Children;
@@ -273,7 +376,7 @@ namespace TheLastBeacon.Presentation.Composition
                     "Runtime NavMesh build produced no data. Import com.unity.ai.navigation and press Play again.");
             }
 
-            RequireOnNavMesh(new Vector3(0f, 0.2f, 0f), "player spawn");
+            RequireOnNavMesh(requiredSample, label);
         }
 
         static void RequireOnNavMesh(Vector3 position, string label)
@@ -286,7 +389,7 @@ namespace TheLastBeacon.Presentation.Composition
             }
         }
 
-        static void CreateTestEnemy(
+        static TestEnemy CreateTestEnemy(
             Transform parent,
             Transform player,
             CombatActor playerCombat,
@@ -295,9 +398,10 @@ namespace TheLastBeacon.Presentation.Composition
             CombatMotionSettings hitsMotion,
             EnemyMotionSettings motion,
             EnemyTuning tuning,
-            TargetLockOnController lockOn)
+            TargetLockOnController lockOn,
+            Vector3 spawn,
+            Quaternion homeRotation)
         {
-            var spawn = new Vector3(0f, 0.2f, motion.SpawnForward);
             NavMeshHit navHit;
             if (!NavMesh.SamplePosition(spawn, out navHit, 2f, NavMesh.AllAreas))
             {
@@ -323,6 +427,8 @@ namespace TheLastBeacon.Presentation.Composition
                 throw new InvalidOperationException(
                     "NavMeshAgent could not warp onto the runtime NavMesh.");
             }
+
+            enemy.transform.rotation = homeRotation;
 
             var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "Body";
@@ -370,6 +476,7 @@ namespace TheLastBeacon.Presentation.Composition
                 hits,
                 renderer,
                 tuning.AnchorRadius);
+            return view;
         }
 
         static void CreateBlock(Transform parent, string name, Vector3 position, Vector3 scale, Material material)

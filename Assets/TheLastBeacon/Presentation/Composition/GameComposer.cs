@@ -4,6 +4,7 @@ using TheLastBeacon.Application.Sessions;
 using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Domain.Enemy;
 using TheLastBeacon.Domain.States;
+using TheLastBeacon.Domain.World;
 using TheLastBeacon.Infrastructure.Input;
 using TheLastBeacon.Presentation.Combat;
 using TheLastBeacon.Presentation.Enemy;
@@ -12,7 +13,7 @@ namespace TheLastBeacon.Presentation.Composition
 {
     /// <summary>
     /// Composition root. This is the only place that constructs concrete
-    /// services, combat actors, the enemy brain, and the playable body.
+    /// services, combat actors, the enemy brain, the encounter roster, and the playable body.
     /// </summary>
     public static class GameComposer
     {
@@ -62,7 +63,9 @@ namespace TheLastBeacon.Presentation.Composition
                 enemyCombat,
                 enemyHits,
                 new EnemyMotionSettings(),
-                enemyPerception);
+                enemyPerception,
+                new RespawnSite(),
+                new EncounterRoster());
         }
     }
 }

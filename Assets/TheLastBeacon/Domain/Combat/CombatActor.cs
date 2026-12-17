@@ -142,6 +142,21 @@ namespace TheLastBeacon.Domain.Combat
             ClearAction();
         }
 
+        /// <summary>
+        /// Clears the swing, the stun, and the hurt timer, then fills health and stamina.
+        /// Used when a fall puts the body back on the spawn.
+        /// </summary>
+        public void RestoreVitals()
+        {
+            Interrupt();
+            _stunRemaining = 0f;
+            _hurtRemaining = 0f;
+            _attackCooldown = 0f;
+            _hitTargets.Clear();
+            Health.Restore();
+            Stamina.Restore();
+        }
+
         public void Tick(float deltaTime, CombatIntent intent)
         {
             if (deltaTime < 0f)

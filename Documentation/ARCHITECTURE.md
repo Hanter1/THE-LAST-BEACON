@@ -33,7 +33,7 @@ Domain and Application must not mention `UnityEngine`, Unity mathematics, or pac
 
 ## Composition root
 
-`GameComposer.Compose` builds one `DomainEventBus`, one `StateMachine`, and one `PlayerInputAdapter`, then returns a `GameSession`. The session exposes the bus as `IDomainEventBus` and the device as `IPlayerInput`. `GameComposer.BuildPlayable` creates the player `CombatActor` (id 1), the enemy `CombatActor` (id 2), the `EnemyBrain`, and the motion settings. It is the only caller of `PlayableWorldBuilder`, which attaches those objects and creates the body, the orbit pivot, the Cinemachine camera, the floor, the wall, the runtime NavMesh, and the enemy. Nothing else constructs `PlayerInputAdapter`, a `CombatActor`, or an `EnemyBrain`.
+`GameComposer.Compose` builds one `DomainEventBus`, one `StateMachine`, and one `PlayerInputAdapter`, then returns a `GameSession`. The session exposes the bus as `IDomainEventBus` and the device as `IPlayerInput`. `GameComposer.BuildPlayable` creates the player `CombatActor` (id 1), the enemy `CombatActor` (id 2), the `EnemyBrain`, one `RespawnSite`, one `EncounterRoster`, and the motion settings. It is the only caller of `PlayableWorldBuilder`, which attaches those objects and creates the body, the orbit pivot, the Cinemachine camera, the floor, the wall, the runtime NavMesh, and the enemy. Nothing else constructs `PlayerInputAdapter`, a `CombatActor`, an `EnemyBrain`, or an `EncounterRoster`.
 
 `GameBootstrap` is a scene `MonoBehaviour` with execution order `-1000`. `Awake` calls `Compose`, then `BuildPlayable`. `Update` passes `Time.deltaTime` into `GameSession.Tick`. The body moves in its own `Update`. `OnDestroy` destroys the created objects and disposes the session. The session is not a singleton and is not registered in a service locator. Later behaviours get it from a serialized reference to this component. Do not look it up globally.
 
@@ -55,7 +55,7 @@ Gameplay code publishes and subscribes through `GameSession.Events`. It does not
 
 `IPlayerInput` is the port. `InputVector2` carries Move and Look so Application does not mention `UnityEngine.Vector2`.
 
-`PlayerInputActions.inputactions` is the only binding list. It sits in a `Resources` folder so `GameComposer` can construct the adapter before a scene exists to assign the asset. The adapter instantiates a private copy, enables the `Player` map, and polls it. Jump, LightAttack, HeavyAttack, Dodge, and LockOn are the frame the button goes down. LockOn is the middle mouse button. Sprint and Block stay true while the key is held. Move is the raw WASD composite. Look is the mouse delta in pixels for this frame.
+`PlayerInputActions.inputactions` is the only binding list. It sits in a `Resources` folder so `GameComposer` can construct the adapter before a scene exists to assign the asset. The adapter instantiates a private copy, enables the `Player` map, and polls it. Jump, LightAttack, HeavyAttack, Dodge, LockOn, and Interact are the frame the button goes down. LockOn is the middle mouse button. Interact is E. Sprint and Block stay true while the key is held. Move is the raw WASD composite. Look is the mouse delta in pixels for this frame.
 
 ## Lock-on
 
@@ -111,6 +111,16 @@ The player body has a `Hurtbox`. The test enemy is the body the player strikes. 
 A lost health point that is not fatal interrupts the swing and enters Stunned for 0.55 s. A fatal hit enters Dead. Recovery holds while the swing or the cooldown is still running, then returns to Chase, Attack, or Idle.
 
 The enemy capsule starts 4.5 m in front of the player, which is inside the detect range and outside the attack range, so it chases on the first tick. `NavMeshAgent` speed is 3.25, stopping distance 0.8, so the chase walks inside the attack range instead of stopping short of the blade. The hit sphere is radius 0.65, 0.9 forward, at height 1. The collider is a trigger so the agent is the only thing that moves the body.
+
+## Encounter roster
+
+`EncounterRoster` is the list of enemies a bonfire rest puts back. `IEncounterMember` is the domain port: a positive id, whether the body is still there, and `RestoreAfterRest`. `GameComposer` constructs one roster and `PlayableWorldBuilder` registers an `EnemyEncounterLink` around the test enemy, then `ThirdPersonPlayer.BindEncounter` keeps that same instance. `BonfireInteraction` never sees an enemy type. It calls `RestAtBonfire`, and `BonfireRest` activates the checkpoint, calls `CombatActor.RestoreVitals` on the player, then `EncounterRoster.RestoreAll`.
+
+`RestoreAll` walks the list once. A member whose body is gone is skipped. A second `Register` of the same id is ignored, so one rest does not reset that enemy twice. A `RestoreAll` that starts while the list is already being walked returns at once. The next rest, after the first has finished, walks the list again.
+
+`EnemyBrain.RestoreToStart` is what the link asks for. It uses the same `RestoreVitals` as a fall: the swing stops, stun and the attack cooldown clear, and health and stamina fill. The brain then returns to Idle with chase, return, and the telegraph cleared. The link warps the agent to the pose captured at spawn and plays an idle pose. A fall calls `RecoverFromFall` only. That refills the player and does not touch the roster, so enemies stay where the fight left them.
+
+Another enemy type implements `IEncounterMember` and is registered on the same roster. It does not need a change to the bonfire or a service lookup.
 
 `PlayableWorldBuilder` adds a `NavMeshSurface` to the floor hierarchy and calls `BuildNavMesh` at play. The children of that object are the floor and the four Not Walkable blocks. No `NavMeshData` asset is saved. After the build, the player spawn and the enemy spawn must sample onto the mesh or play stops.
 

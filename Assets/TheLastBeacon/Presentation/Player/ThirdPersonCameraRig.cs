@@ -109,6 +109,17 @@ namespace TheLastBeacon.Presentation.Player
             return current + delta;
         }
 
+        public void SetYaw(float yawDegrees)
+        {
+            if (!_ready)
+            {
+                throw new InvalidOperationException("Camera rig is not initialized.");
+            }
+
+            _yaw = yawDegrees;
+            SnapToStoredAngles();
+        }
+
         public void SnapToStoredAngles()
         {
             if (!_ready)

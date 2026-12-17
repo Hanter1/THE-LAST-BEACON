@@ -51,6 +51,15 @@ namespace TheLastBeacon.Presentation.Combat
             _ready = true;
         }
 
+        public void Clear()
+        {
+            _currentId = 0;
+            if (_view != null)
+            {
+                Focus = new WorldPoint(_view.position.x, _view.position.y, _view.position.z);
+            }
+        }
+
         public void Register(ILockableTarget target)
         {
             if (target == null)
