@@ -100,7 +100,7 @@ Dodge travel is 3.2 m over the active duration. The direction comes from the sti
 
 `AnimationConfiguration` names the clip for each slot. Empty slots are Block Start, Block End, Dodge Backward, Dodge Left, Dodge Right, and Stunned. `CharacterAnimationBuilder` imports the Quaternius files as Generic and builds `BeaconPlayerAnimator` and `BeaconEnemyAnimator` after the FBX files import. Attack states carry `AttackWindowStateBehaviour`, which calls `AnimationEventReceiver` at the normalized times from `AttackTimingCheck` and calls `OnAttackInterrupted` when the state exits. The same receiver methods are the animation-event names. A second open for one swing id does nothing.
 
-`WeaponSocket` parents a placeholder cube, `PracticeBlade`, to `hand_r`. The long axis points from that bone toward `middle_01_r`, so the blade leaves the fist instead of lying on the floor. `Equip` swaps `practice` and `practice-long`. There is no authored sword mesh.
+`WeaponSocket` parents a placeholder cube, `PracticeBlade`, to the skinned `hand_r` bone. The blade is aimed along the body, slightly upward, so an idle hand does not lay it on the floor. Body tint skips that cube. `Equip` swaps `practice` and `practice-long`. There is no authored sword mesh. Attack states play the clip across the whole action, and the hit window is the active slice of that playback, so damage lands during the visible swing.
 
 The player body has a `Hurtbox`. The test enemy is the body the player strikes. Its own `MeleeHitQuery` uses the same mark-once rule against the player.
 
