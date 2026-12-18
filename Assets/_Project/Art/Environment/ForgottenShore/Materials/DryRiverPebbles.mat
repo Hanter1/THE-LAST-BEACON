@@ -45,6 +45,7 @@ Material:
     - _EdgeTileMetres: 4.6
     - _EdgeWidth: 0
     - _NormalScale: 1
+    - _PathBlend: 0
     - _TileMetres: 1.35
     m_Colors:
     - _BaseColor: {r: 0.56, g: 0.54, b: 0.5, a: 1}

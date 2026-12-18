@@ -41,13 +41,14 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _DetailStrength: 0.4
+    - _DetailStrength: 0.55
     - _EdgeTileMetres: 4.6
     - _EdgeWidth: 0
-    - _NormalScale: 1.35
+    - _NormalScale: 1.6
+    - _PathBlend: 0
     - _TileMetres: 4.6
     m_Colors:
-    - _BaseColor: {r: 0.58, g: 0.6, b: 0.63, a: 1}
+    - _BaseColor: {r: 0.4, g: 0.39, b: 0.37, a: 1}
     - _EdgeTint: {r: 0.7, g: 0.72, b: 0.74, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

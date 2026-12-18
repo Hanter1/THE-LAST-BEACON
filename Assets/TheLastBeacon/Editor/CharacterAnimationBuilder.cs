@@ -262,6 +262,11 @@ namespace TheLastBeacon.EditorTools
             {
                 Any(machine, states[AnimationClipRole.Death], 0.05f)
                     .AddCondition(AnimatorConditionMode.If, 0f, CombatAnimationParameters.IsDead);
+                LeaveWhenBoolClears(
+                    states,
+                    AnimationClipRole.Death,
+                    locomotion,
+                    CombatAnimationParameters.IsDead);
             }
 
             if (states.ContainsKey(AnimationClipRole.HitReaction))

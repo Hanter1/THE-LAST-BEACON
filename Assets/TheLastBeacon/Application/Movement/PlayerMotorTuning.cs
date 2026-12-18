@@ -14,9 +14,12 @@ namespace TheLastBeacon.Application.Movement
         public float Gravity = -20f;
 
         /// <summary>
-        /// Downward speed applied while grounded so the controller stays on the floor.
+        /// Downward speed while grounded. Horizontal speed is not shortened on a
+        /// hill, so the body has to drop at sprint × tan(slope). The controller
+        /// allows 45°, and sprint there needs 7.5 m/s. At −2 a 27° descent
+        /// leaves the capsule, and the fall loop plays for the whole hill.
         /// </summary>
-        public float GroundStick = -2f;
+        public float GroundStick = -9f;
 
         public float RotationDegreesPerSecond = 720f;
     }
