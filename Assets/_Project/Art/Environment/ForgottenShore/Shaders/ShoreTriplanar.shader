@@ -14,6 +14,12 @@ Shader "TheLastBeacon/ShoreTriplanar"
         _EdgeTileMetres ("Edge Tile Metres", Float) = 4.6
         _EdgeTint ("Edge Tint", Color) = (0.7, 0.72, 0.74, 1)
         _PathBlend ("Path Blend", Range(0, 1)) = 0
+        _CliffMap ("Cliff Albedo", 2D) = "white" {}
+        _CliffBump ("Cliff Normal", 2D) = "bump" {}
+        _CliffRough ("Cliff Roughness", 2D) = "gray" {}
+        _CliffColor ("Cliff Tint", Color) = (0.82, 0.80, 0.78, 1)
+        _CliffTileMetres ("Cliff Metres Per Tile", Float) = 3.2
+        _CliffStrength ("Cliff Blend", Range(0, 1)) = 0
     }
 
     SubShader
@@ -51,16 +57,25 @@ Shader "TheLastBeacon/ShoreTriplanar"
             SAMPLER(sampler_RoughMap);
             TEXTURE2D(_DetailMap);
             SAMPLER(sampler_DetailMap);
+            TEXTURE2D(_CliffMap);
+            SAMPLER(sampler_CliffMap);
+            TEXTURE2D(_CliffBump);
+            SAMPLER(sampler_CliffBump);
+            TEXTURE2D(_CliffRough);
+            SAMPLER(sampler_CliffRough);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseColor;
                 float4 _EdgeTint;
+                float4 _CliffColor;
                 float _TileMetres;
                 float _NormalScale;
                 float _DetailStrength;
                 float _EdgeWidth;
                 float _EdgeTileMetres;
                 float _PathBlend;
+                float _CliffTileMetres;
+                float _CliffStrength;
             CBUFFER_END
 
             struct Attributes
@@ -109,6 +124,18 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 return normalize(nx.zyx * weights.x + ny.xzy * weights.y + nz.xyz * weights.z);
             }
 
+            float3 SampleCliffNormal(float3 positionWS, float3 normalWS, float3 weights)
+            {
+                float scale = 1.0 / max(_CliffTileMetres, 0.05);
+                float3 nx = UnpackNormalScale(SAMPLE_TEXTURE2D(_CliffBump, sampler_CliffBump, positionWS.zy * scale), _NormalScale);
+                float3 ny = UnpackNormalScale(SAMPLE_TEXTURE2D(_CliffBump, sampler_CliffBump, positionWS.xz * scale), _NormalScale);
+                float3 nz = UnpackNormalScale(SAMPLE_TEXTURE2D(_CliffBump, sampler_CliffBump, positionWS.xy * scale), _NormalScale);
+                nx = float3(nx.xy + normalWS.zy, abs(nx.z) * normalWS.x);
+                ny = float3(ny.xy + normalWS.xz, abs(ny.z) * normalWS.y);
+                nz = float3(nz.xy + normalWS.xy, abs(nz.z) * normalWS.z);
+                return normalize(nx.zyx * weights.x + ny.xzy * weights.y + nz.xyz * weights.z);
+            }
+
             Varyings Vert(Attributes input)
             {
                 Varyings output;
@@ -131,7 +158,6 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 float patch = sin(input.positionWS.x * 0.041) * sin(input.positionWS.z * 0.033);
                 patch = patch * 0.5 + 0.5;
                 albedo *= lerp(0.86, 1.08, patch);
-                albedo = lerp(albedo, albedo * float3(0.88, 0.84, 0.78), saturate(input.path) * _PathBlend);
                 if (_DetailStrength > 0.001)
                 {
                     float3 detail = SampleTriplanar(TEXTURE2D_ARGS(_DetailMap, sampler_DetailMap), input.positionWS, weights, max(_TileMetres * 1.65, 0.05)).rgb * _BaseColor.rgb;
@@ -150,7 +176,19 @@ Shader "TheLastBeacon/ShoreTriplanar"
                     shore *= lerp(0.86, 1.08, shorePatch);
                     albedo = lerp(shore, albedo, edge);
                 }
+
                 float roughness = SampleTriplanar(TEXTURE2D_ARGS(_RoughMap, sampler_RoughMap), input.positionWS, weights, _TileMetres).r;
+                if (_CliffStrength > 0.001)
+                {
+                    float cliff = smoothstep(0.78, 0.42, meshNormal.y) * _CliffStrength * (1.0 - saturate(input.path));
+                    float3 cliffAlbedo = SampleTriplanar(TEXTURE2D_ARGS(_CliffMap, sampler_CliffMap), input.positionWS, weights, _CliffTileMetres).rgb * _CliffColor.rgb;
+                    albedo = lerp(albedo, cliffAlbedo, cliff);
+                    normalWS = normalize(lerp(normalWS, SampleCliffNormal(input.positionWS, meshNormal, weights), cliff));
+                    float cliffRough = SampleTriplanar(TEXTURE2D_ARGS(_CliffRough, sampler_CliffRough), input.positionWS, weights, _CliffTileMetres).r;
+                    roughness = lerp(roughness, cliffRough, cliff);
+                }
+
+                albedo = lerp(albedo, albedo * float3(0.70, 0.68, 0.64), saturate(input.path) * _PathBlend);
                 float smoothness = saturate(1.0 - roughness);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
