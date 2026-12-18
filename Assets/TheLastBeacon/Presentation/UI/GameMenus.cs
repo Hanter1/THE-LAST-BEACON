@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TheLastBeacon.Application.Input;
 using TheLastBeacon.Domain.Combat;
 using UnityEngine;
@@ -9,11 +10,15 @@ namespace TheLastBeacon.Presentation.UI
     /// <summary>
     /// The title over the live scene at start and the pause menu on Escape. While either
     /// is up, gameplay input reads as released. Pausing stops time and audio; it is not
-    /// offered while the player is dead. Menus run on unscaled time.
+    /// offered while the player is dead. Menus run on unscaled time, and their own sounds
+    /// ignore the listener pause. Under the title the other overlay canvases are hidden,
+    /// except those that fade themselves through their own CanvasGroup.
     /// </summary>
     public sealed class GameMenus : MonoBehaviour
     {
         const float LeaveSeconds = 1.2f;
+        const float DawnSeconds = 1.6f;
+        const float QuitSeconds = 0.9f;
 
         static readonly Color Idle = new Color(0.78f, 0.74f, 0.66f, 0.55f);
         static readonly Color Lit = new Color(1f, 0.86f, 0.58f, 1f);
@@ -23,21 +28,31 @@ namespace TheLastBeacon.Presentation.UI
             Playing,
             Title,
             Leaving,
-            Paused
+            Paused,
+            Quitting
         }
 
+        readonly List<CanvasGroup> _hud = new List<CanvasGroup>();
         IPlayerInput _input;
         CombatActor _player;
         CanvasGroup _group;
         Image _veil;
+        Image _fader;
         Text _heading;
         Text _subtitle;
         Text[] _items;
         Text _hint;
+        AudioSource _audio;
+        AudioClip _moveClip;
+        AudioClip _confirmClip;
         Mode _mode;
         int _selected;
         int _lastStep;
         float _leaveAt;
+        float _dawnAt = -DawnSeconds;
+        float _quitAt;
+        float _quitFrom;
+        bool _hudHidden;
 
         public bool IsPaused
         {
@@ -79,7 +94,7 @@ namespace TheLastBeacon.Presentation.UI
             menus._input = input ?? throw new ArgumentNullException(nameof(input));
             menus._player = player ?? throw new ArgumentNullException(nameof(player));
             menus._group = group;
-            menus._veil = Veil(canvasObject.transform);
+            menus._veil = Fill(canvasObject.transform, "Veil");
             menus._heading = Label(canvasObject.transform, font, 128, 0.6f, 0.74f);
             menus._subtitle = Label(canvasObject.transform, font, 34, 0.53f, 0.6f);
             menus._items = new[]
@@ -90,6 +105,14 @@ namespace TheLastBeacon.Presentation.UI
             menus._hint = Label(canvasObject.transform, font, 22, 0.04f, 0.09f);
             menus._hint.text = "W / S  choose        Enter  confirm";
             menus._hint.color = new Color(0.7f, 0.66f, 0.6f, 0.6f);
+            menus._fader = Fill(canvasObject.transform, "Fader");
+            menus._fader.color = Color.clear;
+            menus._audio = canvasObject.AddComponent<AudioSource>();
+            menus._audio.playOnAwake = false;
+            menus._audio.spatialBlend = 0f;
+            menus._audio.ignoreListenerPause = true;
+            menus._moveClip = Resources.Load<AudioClip>("UIAudio/MenuMove");
+            menus._confirmClip = Resources.Load<AudioClip>("UIAudio/MenuConfirm");
             if (showTitle)
             {
                 menus.ShowTitle();
@@ -104,12 +127,28 @@ namespace TheLastBeacon.Presentation.UI
 
         void Update()
         {
+            if (_hudHidden && _hud.Count == 0)
+            {
+                CollectHud();
+            }
+
+            float dawn = Mathf.Clamp01((Time.unscaledTime - _dawnAt) / DawnSeconds);
+            if (_mode != Mode.Quitting && dawn < 1f)
+            {
+                _fader.color = new Color(0f, 0f, 0f, 1f - Mathf.SmoothStep(0f, 1f, dawn));
+            }
+            else if (_mode != Mode.Quitting && _fader.color.a > 0f)
+            {
+                _fader.color = Color.clear;
+            }
+
             switch (_mode)
             {
                 case Mode.Title:
                     Navigate();
                     if (_input.ConfirmPressed)
                     {
+                        Play(_confirmClip, 0.7f);
                         if (_selected == 0)
                         {
                             _mode = Mode.Leaving;
@@ -117,16 +156,18 @@ namespace TheLastBeacon.Presentation.UI
                         }
                         else
                         {
-                            Quit();
+                            BeginQuit();
                         }
                     }
 
                     break;
                 case Mode.Leaving:
-                    float t = (Time.unscaledTime - _leaveAt) / LeaveSeconds;
-                    _group.alpha = 1f - Mathf.SmoothStep(0f, 1f, t);
+                    float t = Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - _leaveAt) / LeaveSeconds);
+                    _group.alpha = 1f - t;
+                    SetHudAlpha(t);
                     if (t >= 1f)
                     {
+                        _group.alpha = 1f;
                         Hide();
                     }
 
@@ -135,9 +176,20 @@ namespace TheLastBeacon.Presentation.UI
                     Navigate();
                     if (_input.PausePressed || (_input.ConfirmPressed && _selected == 0))
                     {
+                        Play(_moveClip, 0.6f);
                         Resume();
                     }
                     else if (_input.ConfirmPressed)
+                    {
+                        Play(_confirmClip, 0.7f);
+                        BeginQuit();
+                    }
+
+                    break;
+                case Mode.Quitting:
+                    float q = Mathf.Clamp01((Time.unscaledTime - _quitAt) / QuitSeconds);
+                    _fader.color = new Color(0f, 0f, 0f, Mathf.Lerp(_quitFrom, 1f, Mathf.SmoothStep(0f, 1f, q)));
+                    if (q >= 1f)
                     {
                         Quit();
                     }
@@ -146,6 +198,7 @@ namespace TheLastBeacon.Presentation.UI
                 default:
                     if (_input.PausePressed && !_player.IsDead)
                     {
+                        Play(_moveClip, 0.6f);
                         Pause();
                     }
 
@@ -155,7 +208,7 @@ namespace TheLastBeacon.Presentation.UI
 
         void OnDestroy()
         {
-            if (_mode == Mode.Paused)
+            if (_mode == Mode.Paused || _mode == Mode.Quitting)
             {
                 Time.timeScale = 1f;
                 AudioListener.pause = false;
@@ -167,6 +220,9 @@ namespace TheLastBeacon.Presentation.UI
             _mode = Mode.Title;
             _input.Suspended = true;
             _selected = 0;
+            _dawnAt = Time.unscaledTime;
+            _hudHidden = true;
+            _fader.color = Color.black;
             _veil.color = new Color(0f, 0f, 0f, 0.5f);
             _heading.text = "THE LAST BEACON";
             _heading.color = new Color(0.94f, 0.89f, 0.8f, 1f);
@@ -174,7 +230,6 @@ namespace TheLastBeacon.Presentation.UI
             _subtitle.color = new Color(0.8f, 0.72f, 0.6f, 0.75f);
             SetItems("Begin", "Quit");
             _group.alpha = 1f;
-            _group.gameObject.SetActive(true);
         }
 
         void Pause()
@@ -190,7 +245,6 @@ namespace TheLastBeacon.Presentation.UI
             _subtitle.text = string.Empty;
             SetItems("Resume", "Quit");
             _group.alpha = 1f;
-            Show(true);
         }
 
         void Resume()
@@ -204,7 +258,20 @@ namespace TheLastBeacon.Presentation.UI
         {
             _mode = Mode.Playing;
             _input.Suspended = false;
+            if (_hudHidden)
+            {
+                SetHudAlpha(1f);
+                _hudHidden = false;
+            }
+
             Show(false);
+        }
+
+        void BeginQuit()
+        {
+            _mode = Mode.Quitting;
+            _quitAt = Time.unscaledTime;
+            _quitFrom = _fader.color.a;
         }
 
         void Show(bool visible)
@@ -233,8 +300,13 @@ namespace TheLastBeacon.Presentation.UI
             int step = y > 0.5f ? -1 : (y < -0.5f ? 1 : 0);
             if (step != 0 && step != _lastStep)
             {
-                _selected = Mathf.Clamp(_selected + step, 0, _items.Length - 1);
-                Highlight();
+                int next = Mathf.Clamp(_selected + step, 0, _items.Length - 1);
+                if (next != _selected)
+                {
+                    _selected = next;
+                    Highlight();
+                    Play(_moveClip, 0.45f);
+                }
             }
 
             _lastStep = step;
@@ -250,6 +322,48 @@ namespace TheLastBeacon.Presentation.UI
             }
         }
 
+        void Play(AudioClip clip, float volume)
+        {
+            if (clip != null)
+            {
+                _audio.PlayOneShot(clip, volume);
+            }
+        }
+
+        void CollectHud()
+        {
+            Canvas own = GetComponent<Canvas>();
+            foreach (Canvas canvas in transform.parent.GetComponentsInChildren<Canvas>(true))
+            {
+                if (canvas == own || !canvas.isRootCanvas || canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                {
+                    continue;
+                }
+
+                if (canvas.GetComponent<CanvasGroup>() != null)
+                {
+                    continue;
+                }
+
+                var group = canvas.gameObject.AddComponent<CanvasGroup>();
+                group.interactable = false;
+                group.blocksRaycasts = false;
+                group.alpha = 0f;
+                _hud.Add(group);
+            }
+        }
+
+        void SetHudAlpha(float alpha)
+        {
+            for (int i = 0; i < _hud.Count; i++)
+            {
+                if (_hud[i] != null)
+                {
+                    _hud[i].alpha = alpha;
+                }
+            }
+        }
+
         static void Quit()
         {
 #if UNITY_EDITOR
@@ -259,9 +373,9 @@ namespace TheLastBeacon.Presentation.UI
 #endif
         }
 
-        static Image Veil(Transform parent)
+        static Image Fill(Transform parent, string name)
         {
-            var item = new GameObject("Veil");
+            var item = new GameObject(name);
             item.transform.SetParent(parent, false);
             var image = item.AddComponent<Image>();
             var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
