@@ -6,6 +6,7 @@ using TheLastBeacon.Domain.Enemy;
 using TheLastBeacon.Domain.Animation;
 using TheLastBeacon.Domain.World;
 using TheLastBeacon.Presentation.Animation;
+using TheLastBeacon.Presentation.Audio;
 using TheLastBeacon.Presentation.Combat;
 using TheLastBeacon.Presentation.Enemy;
 using TheLastBeacon.Presentation.Player;
@@ -262,6 +263,7 @@ namespace TheLastBeacon.Presentation.Composition
             SetLayerRecursively(playerObject, playerLayer);
             var playerFeedback = playerObject.AddComponent<CombatFeedback>();
             playerFeedback.Initialize(playerCombat);
+            playerObject.AddComponent<CharacterSounds>().Initialize(playerCombat, false, 0.8f);
             var lockOn = playerObject.AddComponent<TargetLockOnController>();
             lockOn.Initialize(LockOnTuning.CreateDefault(), pivotObject.transform, playerLayer);
             var player = playerObject.AddComponent<ThirdPersonPlayer>();
@@ -461,6 +463,7 @@ namespace TheLastBeacon.Presentation.Composition
                 enemyConfiguration);
             var feedback = enemy.AddComponent<CombatFeedback>();
             feedback.Initialize(combat);
+            enemy.AddComponent<CharacterSounds>().Initialize(combat, true, 1f);
             var lockable = enemy.AddComponent<LockableCombatant>();
             lockable.Initialize(combat);
             if (lockOn != null)

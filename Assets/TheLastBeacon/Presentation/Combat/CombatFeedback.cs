@@ -6,7 +6,8 @@ namespace TheLastBeacon.Presentation.Combat
 {
     /// <summary>
     /// A short tone, a small flash, and a floating number when a hit lands.
-    /// A blocked hit uses a higher tone and a blue flash. A dodge leaves a faint ghost.
+    /// A blocked hit uses a higher tone and a blue flash. A dodge leaves a faint ghost;
+    /// its rustle comes from CharacterSounds.
     /// There is no particle package. Missing shaders skip the mesh and still play the tone.
     /// </summary>
     public sealed class CombatFeedback : MonoBehaviour
@@ -17,7 +18,6 @@ namespace TheLastBeacon.Presentation.Combat
 
         static AudioClip _hitClip;
         static AudioClip _blockClip;
-        static AudioClip _dodgeClip;
 
         CombatActor _actor;
         AudioSource _audio;
@@ -50,7 +50,6 @@ namespace TheLastBeacon.Presentation.Combat
 
             if (dodgeBurst && !_sawDodge)
             {
-                Play(DodgeClip());
                 SpawnGhost();
             }
 
@@ -192,16 +191,6 @@ namespace TheLastBeacon.Presentation.Combat
             }
 
             return _blockClip;
-        }
-
-        static AudioClip DodgeClip()
-        {
-            if (_dodgeClip == null)
-            {
-                _dodgeClip = Tone("dodge-tone", 140f, 0.06f);
-            }
-
-            return _dodgeClip;
         }
 
         static AudioClip Tone(string name, float frequency, float seconds)

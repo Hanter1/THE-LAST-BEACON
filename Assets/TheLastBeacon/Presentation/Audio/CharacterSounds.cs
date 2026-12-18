@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using TheLastBeacon.Domain.Combat;
+using UnityEngine;
+
+namespace TheLastBeacon.Presentation.Audio
+{
+    /// <summary>
+    /// Footsteps by surface, a cloth rustle on the dodge, a blade swish when a swing
+    /// goes live, and plate and chain on an armoured body. It only listens: it reads
+    /// the actor and the transform and never changes timing, hits, or animation.
+    /// </summary>
+    public sealed class CharacterSounds : MonoBehaviour
+    {
+        const float MinStepSpeed = 0.6f;
+        const float MinStepGap = 0.2f;
+        const float FootLift = 0.07f;
+
+        static Dictionary<string, AudioClip[]> _clips;
+
+        CombatActor _actor;
+        bool _armored;
+        float _volume;
+        AudioSource _source;
+        ShoreSurfaceMap _map;
+        Transform[] _feet;
+        float[] _footHeight;
+        float[] _footLow;
+        bool[] _footFalling;
+        float _nextFootSearch;
+        Vector3 _lastPosition;
+        float _speed;
+        float _stride;
+        float _lastStep;
+        int _stepCount;
+        bool _sawDodge;
+        bool _sawLive;
+        bool _ready;
+
+        public void Initialize(CombatActor actor, bool armored, float volume)
+        {
+            _actor = actor ?? throw new ArgumentNullException(nameof(actor));
+            _armored = armored;
+            _volume = volume;
+            _source = gameObject.AddComponent<AudioSource>();
+            _source.playOnAwake = false;
+            _source.spatialBlend = 1f;
+            _source.rolloffMode = AudioRolloffMode.Logarithmic;
+            _source.minDistance = 2.5f;
+            _source.maxDistance = 30f;
+            _source.dopplerLevel = 0f;
+            ShoreSurface surface = FindAnyObjectByType<ShoreSurface>();
+            _map = surface != null ? surface.Map : null;
+            _lastPosition = transform.position;
+            _sawDodge = actor.DodgeBurst;
+            _sawLive = actor.CanConnectHits;
+            LoadClips();
+            _ready = true;
+        }
+
+        void LateUpdate()
+        {
+            if (!_ready || Time.deltaTime <= 0f)
+            {
+                return;
+            }
+
+            Vector3 position = transform.position;
+            Vector3 delta = position - _lastPosition;
+            _lastPosition = position;
+            float vertical = delta.y / Time.deltaTime;
+            delta.y = 0f;
+            float speed = delta.magnitude / Time.deltaTime;
+            if (speed > 20f)
+            {
+                _speed = 0f;
+                _stride = 0f;
+                _feet = null;
+                return;
+            }
+
+            _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-12f * Time.deltaTime));
+
+            bool dodge = _actor.DodgeBurst;
+            if (dodge && !_sawDodge)
+            {
+                Play("Cloth", 0.55f, 0.95f, 1.1f);
+                Step(0.6f);
+            }
+
+            _sawDodge = dodge;
+
+            bool live = _actor.CanConnectHits;
+            if (live && !_sawLive)
+            {
+                Play("Swing", 0.5f, _armored ? 0.82f : 0.95f, _armored ? 0.95f : 1.1f);
+                if (_armored)
+                {
+                    Play("Chain", 0.22f, 0.9f, 1.05f);
+                }
+            }
+
+            _sawLive = live;
+
+            bool walking = !_actor.IsDead && !dodge && Mathf.Abs(vertical) < 3f && _speed > MinStepSpeed;
+            if (!walking)
+            {
+                _stride = 0f;
+                return;
+            }
+
+            FindFeet();
+            if (_feet != null)
+            {
+                TrackFeet(position.y);
+                return;
+            }
+
+            _stride += speed * Time.deltaTime;
+            float length = Mathf.Lerp(0.8f, 1.5f, Mathf.InverseLerp(1.5f, 6f, _speed));
+            if (_stride >= length)
+            {
+                _stride -= length;
+                Step(1f);
+            }
+        }
+
+        void TrackFeet(float rootHeight)
+        {
+            for (int i = 0; i < _feet.Length; i++)
+            {
+                float height = _feet[i].position.y - rootHeight;
+                _footLow[i] = Mathf.Min(_footLow[i] + (Time.deltaTime * 0.05f), height);
+                bool falling = height < _footHeight[i] - 0.0005f;
+                if (_footFalling[i] && !falling && height < _footLow[i] + FootLift)
+                {
+                    Step(1f);
+                }
+
+                _footFalling[i] = falling;
+                _footHeight[i] = height;
+            }
+        }
+
+        void FindFeet()
+        {
+            if (_feet != null || Time.time < _nextFootSearch)
+            {
+                return;
+            }
+
+            _nextFootSearch = Time.time + 1f;
+            Transform left = null;
+            Transform right = null;
+            foreach (Transform bone in GetComponentsInChildren<Transform>())
+            {
+                string name = bone.name.ToLowerInvariant();
+                if (!name.Contains("foot") || name.Contains("toe") || name.Contains("ik") || name.EndsWith("_end"))
+                {
+                    continue;
+                }
+
+                if (left == null && (name.EndsWith("_l") || name.EndsWith(".l") || name.Contains("left")))
+                {
+                    left = bone;
+                }
+                else if (right == null && (name.EndsWith("_r") || name.EndsWith(".r") || name.Contains("right")))
+                {
+                    right = bone;
+                }
+            }
+
+            if (left == null || right == null)
+            {
+                return;
+            }
+
+            _feet = new[] { left, right };
+            _footHeight = new float[2];
+            _footLow = new float[2];
+            _footFalling = new bool[2];
+            for (int i = 0; i < 2; i++)
+            {
+                _footHeight[i] = _feet[i].position.y - transform.position.y;
+                _footLow[i] = _footHeight[i];
+            }
+        }
+
+        void Step(float weight)
+        {
+            if (Time.time - _lastStep < MinStepGap)
+            {
+                return;
+            }
+
+            _lastStep = Time.time;
+            _stepCount++;
+            float pace = Mathf.InverseLerp(1f, 6f, _speed);
+            float level = weight * Mathf.Lerp(0.55f, 1f, pace);
+            FootSurface surface = _map != null ? _map.At(transform.position) : FootSurface.Earth;
+            switch (surface)
+            {
+                case FootSurface.Stone:
+                    Play("StepStone", 0.75f * level, 0.9f, 1.05f);
+                    break;
+                case FootSurface.Path:
+                    Play("StepPath", 0.8f * level, 0.92f, 1.06f);
+                    break;
+                default:
+                    Play("StepEarth", 0.7f * level, 0.9f, 1.08f);
+                    break;
+            }
+
+            if (_armored)
+            {
+                Play("Plate", 0.16f * level, 0.85f, 1.05f);
+                if ((_stepCount & 1) == 0)
+                {
+                    Play("Chain", 0.12f * level, 0.9f, 1.1f);
+                }
+            }
+        }
+
+        void Play(string set, float volume, float minPitch, float maxPitch)
+        {
+            if (!_clips.TryGetValue(set, out AudioClip[] clips) || clips.Length == 0)
+            {
+                return;
+            }
+
+            _source.pitch = UnityEngine.Random.Range(minPitch, maxPitch);
+            _source.PlayOneShot(clips[UnityEngine.Random.Range(0, clips.Length)], volume * _volume);
+        }
+
+        static void LoadClips()
+        {
+            if (_clips != null)
+            {
+                return;
+            }
+
+            var groups = new Dictionary<string, List<AudioClip>>();
+            foreach (AudioClip clip in Resources.LoadAll<AudioClip>("CharacterAudio"))
+            {
+                int cut = clip.name.IndexOf('_');
+                string set = cut > 0 ? clip.name.Substring(0, cut) : clip.name;
+                if (!groups.TryGetValue(set, out List<AudioClip> list))
+                {
+                    list = new List<AudioClip>();
+                    groups[set] = list;
+                }
+
+                list.Add(clip);
+            }
+
+            _clips = new Dictionary<string, AudioClip[]>();
+            foreach (KeyValuePair<string, List<AudioClip>> pair in groups)
+            {
+                _clips[pair.Key] = pair.Value.ToArray();
+            }
+        }
+    }
+}
