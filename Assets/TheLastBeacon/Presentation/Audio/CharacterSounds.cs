@@ -7,7 +7,8 @@ namespace TheLastBeacon.Presentation.Audio
 {
     /// <summary>
     /// Footsteps by surface, a cloth rustle on the dodge, a blade swish when a swing
-    /// goes live, and plate and chain on an armoured body. It only listens: it reads
+    /// goes live, plate and chain on an armoured body, the sound of a landed or blocked
+    /// hit, and the body falling after death. It only listens: it reads
     /// the actor and the transform and never changes timing, hits, or animation.
     /// </summary>
     public sealed class CharacterSounds : MonoBehaviour
@@ -21,7 +22,8 @@ namespace TheLastBeacon.Presentation.Audio
         CombatActor _actor;
         bool _armored;
         float _volume;
-        AudioSource _source;
+        AudioSource[] _sources;
+        int _nextSource;
         ShoreSurfaceMap _map;
         Transform[] _feet;
         float[] _footHeight;
@@ -35,6 +37,9 @@ namespace TheLastBeacon.Presentation.Audio
         int _stepCount;
         bool _sawDodge;
         bool _sawLive;
+        bool _sawDead;
+        int _seenHits;
+        float _fallAt = -1f;
         bool _ready;
 
         public void Initialize(CombatActor actor, bool armored, float volume)
@@ -42,18 +47,26 @@ namespace TheLastBeacon.Presentation.Audio
             _actor = actor ?? throw new ArgumentNullException(nameof(actor));
             _armored = armored;
             _volume = volume;
-            _source = gameObject.AddComponent<AudioSource>();
-            _source.playOnAwake = false;
-            _source.spatialBlend = 1f;
-            _source.rolloffMode = AudioRolloffMode.Logarithmic;
-            _source.minDistance = 2.5f;
-            _source.maxDistance = 30f;
-            _source.dopplerLevel = 0f;
+            _sources = new AudioSource[3];
+            for (int i = 0; i < _sources.Length; i++)
+            {
+                AudioSource source = gameObject.AddComponent<AudioSource>();
+                source.playOnAwake = false;
+                source.spatialBlend = 1f;
+                source.rolloffMode = AudioRolloffMode.Logarithmic;
+                source.minDistance = 2.5f;
+                source.maxDistance = 30f;
+                source.dopplerLevel = 0f;
+                _sources[i] = source;
+            }
+
             ShoreSurface surface = FindAnyObjectByType<ShoreSurface>();
             _map = surface != null ? surface.Map : null;
             _lastPosition = transform.position;
             _sawDodge = actor.DodgeBurst;
             _sawLive = actor.CanConnectHits;
+            _sawDead = actor.IsDead;
+            _seenHits = actor.ReceivedHitCount;
             LoadClips();
             _ready = true;
         }
@@ -101,6 +114,7 @@ namespace TheLastBeacon.Presentation.Audio
             }
 
             _sawLive = live;
+            HearHits();
 
             bool walking = !_actor.IsDead && !dodge && Mathf.Abs(vertical) < 3f && _speed > MinStepSpeed;
             if (!walking)
@@ -122,6 +136,55 @@ namespace TheLastBeacon.Presentation.Audio
             {
                 _stride -= length;
                 Step(1f);
+            }
+        }
+
+        void HearHits()
+        {
+            if (_actor.ReceivedHitCount != _seenHits)
+            {
+                _seenHits = _actor.ReceivedHitCount;
+                DamageResult hit = _actor.LastDamage;
+                if (hit.Blocked)
+                {
+                    Play("Block", 0.9f, 0.9f, 1.05f);
+                    Play("HitArmor", 0.35f, 1.15f, 1.3f);
+                }
+                else if (!hit.Ignored && hit.HealthLost > 0f)
+                {
+                    if (_armored)
+                    {
+                        Play("HitArmor", 0.9f, 0.85f, 1f);
+                        Play("HitFlesh", 0.35f, 0.8f, 0.95f);
+                    }
+                    else
+                    {
+                        Play("HitFlesh", 0.9f, 0.9f, 1.05f);
+                        Play("Slash", 0.3f, 0.95f, 1.1f);
+                    }
+                }
+            }
+
+            bool dead = _actor.IsDead;
+            if (dead && !_sawDead)
+            {
+                _fallAt = Time.time + 0.55f;
+            }
+            else if (!dead)
+            {
+                _fallAt = -1f;
+            }
+
+            _sawDead = dead;
+            if (_fallAt > 0f && Time.time >= _fallAt)
+            {
+                _fallAt = -1f;
+                Play("Fall", 1f, 0.75f, 0.9f);
+                if (_armored)
+                {
+                    Play("HitArmor", 0.45f, 0.7f, 0.8f);
+                    Play("Chain", 0.4f, 0.85f, 0.95f);
+                }
             }
         }
 
@@ -228,8 +291,10 @@ namespace TheLastBeacon.Presentation.Audio
                 return;
             }
 
-            _source.pitch = UnityEngine.Random.Range(minPitch, maxPitch);
-            _source.PlayOneShot(clips[UnityEngine.Random.Range(0, clips.Length)], volume * _volume);
+            AudioSource source = _sources[_nextSource];
+            _nextSource = (_nextSource + 1) % _sources.Length;
+            source.pitch = UnityEngine.Random.Range(minPitch, maxPitch);
+            source.PlayOneShot(clips[UnityEngine.Random.Range(0, clips.Length)], volume * _volume);
         }
 
         static void LoadClips()
