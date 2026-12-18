@@ -48,7 +48,8 @@ namespace TheLastBeacon.Presentation.Audio
                 _lastEngaged = Time.time;
             }
 
-            bool fighting = Time.time - _lastEngaged < CombatHold;
+            bool enemyDown = _enemy.Mode == EnemyMode.Dead;
+            bool fighting = !enemyDown && Time.time - _lastEngaged < CombatHold;
             bool dead = _player.IsDead;
 
             if (_combat.clip != null)
@@ -60,7 +61,7 @@ namespace TheLastBeacon.Presentation.Audio
                     _combat.Play();
                 }
 
-                Fade(_combat, combatTarget, combatTarget > 0f ? 0.7f : 0.25f);
+                Fade(_combat, combatTarget, combatTarget > 0f ? 0.7f : (enemyDown ? 0.6f : 0.25f));
                 if (_combat.isPlaying && combatTarget == 0f && _combat.volume < 0.005f)
                 {
                     _combat.Stop();

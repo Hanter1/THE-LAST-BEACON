@@ -16,7 +16,7 @@ namespace TheLastBeacon.Presentation.UI
     public sealed class EncounterScreens : MonoBehaviour
     {
         const float DeathDelay = 0.6f;
-        const float VictoryDelay = 1.2f;
+        public const float VictoryDelay = 1.2f;
         const float BannerHold = 3f;
 
         static readonly Color DeathColor = new Color(0.6f, 0.07f, 0.05f, 1f);

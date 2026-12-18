@@ -1,4 +1,5 @@
 using TheLastBeacon.Presentation.Audio;
+using TheLastBeacon.Presentation.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -97,13 +98,7 @@ namespace TheLastBeacon.Presentation.World
                 weight = 0f;
             }
 
-            _wash.weight = weight;
-            _wash.enabled = weight > 0.001f;
-            Camera camera = Camera.main;
-            if (camera != null)
-            {
-                camera.UpdateVolumeStack();
-            }
+            ScreenGrade.SetWeight(_wash, weight);
         }
 
         static float Smooth(float x)
@@ -114,7 +109,7 @@ namespace TheLastBeacon.Presentation.World
 
         static Volume CreateWash(GameObject owner)
         {
-            VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            Volume volume = ScreenGrade.Create(owner, 40f, out VolumeProfile profile);
             ColorAdjustments color = profile.Add<ColorAdjustments>(true);
             color.colorFilter.Override(new Color(1f, 0.84f, 0.66f, 1f));
             color.postExposure.Override(0.35f);
@@ -123,13 +118,6 @@ namespace TheLastBeacon.Presentation.World
             vignette.color.Override(new Color(0.35f, 0.12f, 0.02f, 1f));
             vignette.intensity.Override(0.3f);
             vignette.smoothness.Override(0.7f);
-
-            Volume volume = owner.AddComponent<Volume>();
-            volume.isGlobal = true;
-            volume.priority = 40f;
-            volume.sharedProfile = profile;
-            volume.weight = 0f;
-            volume.enabled = false;
             return volume;
         }
 
