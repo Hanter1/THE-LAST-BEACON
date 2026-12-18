@@ -5,9 +5,9 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.Combat
 {
     /// <summary>
-    /// A small flash and a floating number when a hit lands. A blocked hit uses a blue
-    /// flash. A dodge leaves a faint ghost. The sounds of all three come from CharacterSounds.
-    /// There is no particle package. Missing shaders skip the mesh.
+    /// Particle bursts and a floating number when a hit lands: sparks off armour, drops
+    /// and dust off flesh, a bright spray on a block. A dodge leaves a faint ghost.
+    /// The sounds come from CharacterSounds. Without the HitFX materials a plain flash stands in.
     /// </summary>
     public sealed class CombatFeedback : MonoBehaviour
     {
@@ -16,11 +16,14 @@ namespace TheLastBeacon.Presentation.Combat
         const float GhostSeconds = 0.16f;
 
         CombatActor _actor;
+        bool _armored;
+        Transform _opponent;
+        HitEffects _effects;
         int _seenHits;
         bool _sawDodge;
         bool _ready;
 
-        public void Initialize(CombatActor actor)
+        public void Initialize(CombatActor actor, bool armored)
         {
             if (actor == null)
             {
@@ -28,8 +31,15 @@ namespace TheLastBeacon.Presentation.Combat
             }
 
             _actor = actor;
+            _armored = armored;
             _seenHits = actor.ReceivedHitCount;
+            _effects = HitEffects.Create(transform);
             _ready = true;
+        }
+
+        public void BindOpponent(Transform opponent)
+        {
+            _opponent = opponent;
         }
 
         public void Tick(bool dodgeBurst)
@@ -57,13 +67,46 @@ namespace TheLastBeacon.Presentation.Combat
                 return;
             }
 
+            Vector3 toward = transform.forward;
+            if (_opponent != null)
+            {
+                Vector3 flat = _opponent.position - transform.position;
+                flat.y = 0f;
+                if (flat.sqrMagnitude > 0.0001f)
+                {
+                    toward = flat.normalized;
+                }
+            }
+
+            Vector3 point = transform.position + (Vector3.up * 1.15f) + (toward * 0.3f);
+            Vector3 outward = (toward + (Vector3.up * 0.35f)).normalized;
             if (hit.Blocked)
             {
-                SpawnFlash(new Color(0.45f, 0.65f, 0.95f));
+                if (_effects != null)
+                {
+                    _effects.Block(point + (Vector3.up * 0.1f), outward);
+                }
+                else
+                {
+                    SpawnFlash(new Color(0.45f, 0.65f, 0.95f));
+                }
+
                 return;
             }
 
-            SpawnFlash(new Color(0.95f, 0.85f, 0.55f));
+            if (_effects == null)
+            {
+                SpawnFlash(new Color(0.95f, 0.85f, 0.55f));
+            }
+            else if (_armored)
+            {
+                _effects.Armor(point, outward);
+            }
+            else
+            {
+                _effects.Flesh(point, outward);
+            }
+
             SpawnNumber(hit.HealthLost);
         }
 

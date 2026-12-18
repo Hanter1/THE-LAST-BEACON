@@ -262,7 +262,7 @@ namespace TheLastBeacon.Presentation.Composition
                 playerConfiguration);
             SetLayerRecursively(playerObject, playerLayer);
             var playerFeedback = playerObject.AddComponent<CombatFeedback>();
-            playerFeedback.Initialize(playerCombat);
+            playerFeedback.Initialize(playerCombat, false);
             playerObject.AddComponent<CharacterSounds>().Initialize(playerCombat, false, 0.8f);
             var lockOn = playerObject.AddComponent<TargetLockOnController>();
             lockOn.Initialize(LockOnTuning.CreateDefault(), pivotObject.transform, playerLayer);
@@ -310,6 +310,7 @@ namespace TheLastBeacon.Presentation.Composition
                 enemySpawn,
                 enemyFacing);
             encounters.Register(new EnemyEncounterLink(enemy));
+            playerFeedback.BindOpponent(enemy.transform);
             player.BindEncounter(encounters);
             root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
             ArenaVitals.Create(root.transform, playerCombat);
@@ -463,7 +464,8 @@ namespace TheLastBeacon.Presentation.Composition
                 enemyPresenter,
                 enemyConfiguration);
             var feedback = enemy.AddComponent<CombatFeedback>();
-            feedback.Initialize(combat);
+            feedback.Initialize(combat, true);
+            feedback.BindOpponent(player);
             enemy.AddComponent<CharacterSounds>().Initialize(combat, true, 1f);
             var lockable = enemy.AddComponent<LockableCombatant>();
             lockable.Initialize(combat);
