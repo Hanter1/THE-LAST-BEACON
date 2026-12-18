@@ -49,6 +49,14 @@ Island ambience under `Assets/_Project/Audio/ForgottenShore/`. All three sources
 
 `WindBed.wav` and `SurfBed.wav` are generated for this project from filtered noise and contain no third-party audio.
 
+## Cinzel font
+
+`Assets/TheLastBeacon/Art/Fonts/Resources/Fonts/Cinzel-Regular.ttf`, used for the death and victory titles. Unchanged.
+
+- License: SIL Open Font License 1.1, full text in `Assets/TheLastBeacon/Art/Fonts/Cinzel_OFL.txt`
+- Copyright 2020 The Cinzel Project Authors
+- https://github.com/NDISCOVER/Cinzel
+
 ## Music
 
 Under `Assets/TheLastBeacon/Audio/Music/Resources/Music/`.

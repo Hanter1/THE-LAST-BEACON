@@ -119,14 +119,14 @@ namespace TheLastBeacon.PlayModeTests
             Assert.IsTrue(sawDeath, "Death clip did not start.");
             Assert.IsTrue(player.Combat.IsDead);
 
-            while (player.Combat.IsDead && Time.time - diedAt < 4f)
+            while (player.Combat.IsDead && Time.time - diedAt < 6.5f)
             {
                 yield return null;
             }
 
             float elapsed = Time.time - diedAt;
             Assert.IsFalse(player.Combat.IsDead, "still dead after the clip");
-            Assert.GreaterOrEqual(elapsed, 2.0f);
+            Assert.GreaterOrEqual(elapsed, PlayerDeathReturn.RespawnDelay - 0.1f);
             AssertNear(player, entrance);
             Assert.Greater(Vector3.Distance(player.transform.position, bonfire.position), 2f);
             AssertFull(player);
@@ -146,13 +146,13 @@ namespace TheLastBeacon.PlayModeTests
             Place(player, bonfire.position + new Vector3(5f, 0f, 1f));
             player.Combat.ReceiveHit(player.Combat.Health.Maximum + 10f);
             diedAt = Time.time;
-            while (player.Combat.IsDead && Time.time - diedAt < 4f)
+            while (player.Combat.IsDead && Time.time - diedAt < 6.5f)
             {
                 yield return null;
             }
 
             Assert.IsFalse(player.Combat.IsDead);
-            Assert.GreaterOrEqual(Time.time - diedAt, 2.0f);
+            Assert.GreaterOrEqual(Time.time - diedAt, PlayerDeathReturn.RespawnDelay - 0.1f);
             AssertNear(player, bonfire);
             Assert.Greater(Vector3.Distance(player.transform.position, entrance.position), 2f);
             AssertFull(player);
