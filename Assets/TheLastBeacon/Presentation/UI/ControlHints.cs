@@ -94,6 +94,20 @@ namespace TheLastBeacon.Presentation.UI
             return hints;
         }
 
+        /// <summary>
+        /// Forgets that the hints were seen and starts them again from the first step.
+        /// </summary>
+        public void Replay()
+        {
+            PlayerPrefs.DeleteKey(SeenKey);
+            PlayerPrefs.Save();
+            _step = -1;
+            _readyAt = -1f;
+            _leaving = false;
+            _group.alpha = 0f;
+            enabled = true;
+        }
+
         void Update()
         {
             bool blocked = _menus != null && (_menus.IsTitleUp || _menus.IsPaused);

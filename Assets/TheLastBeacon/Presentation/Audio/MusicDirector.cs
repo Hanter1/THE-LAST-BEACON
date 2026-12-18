@@ -104,12 +104,13 @@ namespace TheLastBeacon.Presentation.Audio
             source.spatialBlend = 0f;
             source.volume = 0f;
             source.priority = 32;
+            SoundMix.Manage(source);
             return source;
         }
 
         static void Fade(AudioSource source, float target, float perSecond)
         {
-            source.volume = Mathf.MoveTowards(source.volume, target, perSecond * Time.deltaTime);
+            source.volume = Mathf.MoveTowards(source.volume, target * SoundMix.Music, perSecond * Time.deltaTime);
         }
     }
 }
