@@ -32,6 +32,16 @@ Three tent meshes from Nature Kit 2.1, under `Assets/_Project/Art/Environment/Fo
 - https://kenney.nl/assets/nature-kit
 - https://creativecommons.org/publicdomain/zero/1.0/
 
+## OpenGameArt audio
+
+Island ambience under `Assets/_Project/Audio/ForgottenShore/`. All three sources are CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+
+- `WaveCrash_1..4.wav`: [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) by jasinski, submitted by qubodup, from [Freesound 18363](https://freesound.org/people/jasinski/sounds/18363/). Converted from FLAC to mono WAV with a short fade at the end.
+- `FireLoop.wav`: [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) by PagDev. Mono, cut to 24 seconds with a crossfaded loop point.
+- `Gust_1.ogg`, `Gust_2.ogg`: [Wind](https://opengameart.org/content/wind) by IgnasD. Unchanged.
+
+`WindBed.wav` and `SurfBed.wav` are generated for this project from filtered noise and contain no third-party audio.
+
 ## ambientCG, Share Textures, 3dtextures.me
 
 Nothing from those sites is in the repository. ambientCG is CC0, but higher resolutions were behind an account, so they were not downloaded.
