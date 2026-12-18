@@ -58,6 +58,7 @@ namespace TheLastBeacon.Presentation.Audio
             }
 
             _voice = voiced ? CreateSource() : null;
+            SoundMix.Manage(_voice);
 
             ShoreSurface surface = FindAnyObjectByType<ShoreSurface>();
             _map = surface != null ? surface.Map : null;
@@ -321,7 +322,7 @@ namespace TheLastBeacon.Presentation.Audio
             _voice.Stop();
             _voice.clip = clips[UnityEngine.Random.Range(0, clips.Length)];
             _voice.pitch = UnityEngine.Random.Range(0.88f, 0.96f);
-            _voice.volume = volume * _volume;
+            _voice.volume = volume * _volume * SoundMix.Effects;
             _voice.Play();
         }
 

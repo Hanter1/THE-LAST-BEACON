@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TheLastBeacon.Application.Input;
 using TheLastBeacon.Domain.Combat;
+using TheLastBeacon.Presentation.Audio;
 using TheLastBeacon.Presentation.Player;
 using UnityEngine;
 using UnityEngine.UI;
@@ -25,6 +26,10 @@ namespace TheLastBeacon.Presentation.UI
         const float RepeatGap = 0.07f;
         const string ChooseHint = "W / S  choose        Enter  confirm";
         const string AdjustHint = "W / S  choose        A / D  adjust        Esc  back";
+        const int SettingsItems = 7;
+        const int BackItem = 6;
+        const int HintsItem = 5;
+        const int InvertItem = 4;
 
         static readonly Color Idle = new Color(0.78f, 0.74f, 0.66f, 0.55f);
         static readonly Color Lit = new Color(1f, 0.86f, 0.58f, 1f);
@@ -43,6 +48,8 @@ namespace TheLastBeacon.Presentation.UI
         IPlayerInput _input;
         CombatActor _player;
         ThirdPersonCameraRig _rig;
+        ControlHints _hints;
+        bool _mixRefreshed;
         CanvasGroup _group;
         Image _veil;
         Image _fader;
@@ -114,12 +121,11 @@ namespace TheLastBeacon.Presentation.UI
             menus._veil = Fill(canvasObject.transform, "Veil");
             menus._heading = Label(canvasObject.transform, font, 128, 0.6f, 0.74f);
             menus._subtitle = Label(canvasObject.transform, font, 34, 0.53f, 0.6f);
-            menus._items = new[]
+            menus._items = new Text[SettingsItems];
+            for (int i = 0; i < SettingsItems; i++)
             {
-                Label(canvasObject.transform, font, 40, 0.33f, 0.39f),
-                Label(canvasObject.transform, font, 40, 0.26f, 0.32f),
-                Label(canvasObject.transform, font, 40, 0.19f, 0.25f)
-            };
+                menus._items[i] = Label(canvasObject.transform, font, 40, 0f, 0f);
+            }
             menus._hint = Label(canvasObject.transform, font, 22, 0.04f, 0.09f);
             menus._hint.color = new Color(0.7f, 0.66f, 0.6f, 0.6f);
             menus._fader = Fill(canvasObject.transform, "Fader");
@@ -143,8 +149,22 @@ namespace TheLastBeacon.Presentation.UI
             return menus;
         }
 
+        /// <summary>
+        /// Lets the settings page replay the first-run hints.
+        /// </summary>
+        public void BindHints(ControlHints hints)
+        {
+            _hints = hints;
+        }
+
         void Update()
         {
+            if (!_mixRefreshed)
+            {
+                _mixRefreshed = true;
+                SoundMix.Refresh();
+            }
+
             if (_hudHidden && _hud.Count == 0)
             {
                 CollectHud();
@@ -212,12 +232,20 @@ namespace TheLastBeacon.Presentation.UI
                 case Mode.Settings:
                     Navigate();
                     int side = Side();
-                    if (side != 0 && _selected < 2)
+                    if (side != 0 && _selected <= InvertItem)
                     {
                         Adjust(side);
                     }
+                    else if (_input.ConfirmPressed && _selected == InvertItem)
+                    {
+                        Adjust(1);
+                    }
+                    else if (_input.ConfirmPressed && _selected == HintsItem)
+                    {
+                        ReplayHints();
+                    }
 
-                    if (_input.PausePressed || (_input.ConfirmPressed && _selected == 2))
+                    if (_input.PausePressed || (_input.ConfirmPressed && _selected == BackItem))
                     {
                         Play(_moveClip, 0.6f);
                         PlayerSettings.Save();
@@ -300,43 +328,84 @@ namespace TheLastBeacon.Presentation.UI
             _lastSide = 0;
             _heading.text = "Settings";
             _hint.text = AdjustHint;
-            SetItems(VolumeLabel(), MouseLabel(), "Back");
+            SetItems(SettingLabels());
         }
 
         void Adjust(int side)
         {
-            if (_selected == 0)
+            switch (_selected)
             {
-                PlayerSettings.Volume = Mathf.Round((PlayerSettings.Volume + (side * 0.05f)) * 20f) / 20f;
-                _items[0].text = VolumeLabel();
-            }
-            else
-            {
-                PlayerSettings.LookScale = Mathf.Round((PlayerSettings.LookScale + (side * 0.1f)) * 10f) / 10f;
-                _items[1].text = MouseLabel();
+                case 0:
+                    PlayerSettings.Volume = Step(PlayerSettings.Volume, side, 0.05f);
+                    break;
+                case 1:
+                    PlayerSettings.MusicVolume = Step(PlayerSettings.MusicVolume, side, 0.05f);
+                    break;
+                case 2:
+                    PlayerSettings.EffectsVolume = Step(PlayerSettings.EffectsVolume, side, 0.05f);
+                    break;
+                case 3:
+                    PlayerSettings.LookScale = Step(PlayerSettings.LookScale, side, 0.1f);
+                    break;
+                default:
+                    PlayerSettings.InvertY = !PlayerSettings.InvertY;
+                    break;
             }
 
+            _items[_selected].text = SettingLabels()[_selected];
             ApplySettings();
             Play(_moveClip, 0.45f);
+        }
+
+        void ReplayHints()
+        {
+            if (_hints != null)
+            {
+                _hints.Replay();
+            }
+
+            _items[HintsItem].text = "Hints will replay";
+            Play(_moveClip, 0.6f);
         }
 
         void ApplySettings()
         {
             AudioListener.volume = PlayerSettings.Volume;
+            SoundMix.Set(PlayerSettings.MusicVolume, PlayerSettings.EffectsVolume);
             if (_rig != null)
             {
                 _rig.LookScale = PlayerSettings.LookScale;
+                _rig.InvertY = PlayerSettings.InvertY;
             }
         }
 
-        static string VolumeLabel()
+        static float Step(float value, int side, float step)
         {
-            return "Volume   <  " + Mathf.RoundToInt(PlayerSettings.Volume * 100f) + "%  >";
+            return Mathf.Round((value + (side * step)) / step) * step;
         }
 
-        static string MouseLabel()
+        static string[] SettingLabels()
         {
-            return "Mouse   <  " + PlayerSettings.LookScale.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "  >";
+            return new[]
+            {
+                Slider("Volume", Percent(PlayerSettings.Volume)),
+                Slider("Music", Percent(PlayerSettings.MusicVolume)),
+                Slider("Effects", Percent(PlayerSettings.EffectsVolume)),
+                Slider("Mouse", PlayerSettings.LookScale.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)),
+                Slider("Invert Y", PlayerSettings.InvertY ? "On" : "Off"),
+                "Replay hints",
+                "Back"
+            };
+        }
+
+        static string Slider(string name, string value)
+        {
+            return name + "   <  " + value + "  >";
+        }
+
+        static string Percent(float value)
+        {
+            return Mathf.RoundToInt(value * 100f) + "%";
         }
 
         int Side()
@@ -401,9 +470,16 @@ namespace TheLastBeacon.Presentation.UI
         void SetItems(params string[] labels)
         {
             _count = Mathf.Min(labels.Length, _items.Length);
+            bool tall = _count > 3;
+            float top = tall ? 0.5f : 0.39f;
+            float step = tall ? 0.056f : 0.07f;
             for (int i = 0; i < _items.Length; i++)
             {
                 _items[i].text = i < _count ? labels[i] : string.Empty;
+                _items[i].fontSize = tall ? 34 : 40;
+                RectTransform rect = _items[i].rectTransform;
+                rect.anchorMin = new Vector2(0f, top - ((i + 1) * step) + 0.005f);
+                rect.anchorMax = new Vector2(1f, top - (i * step));
             }
 
             Show(true);

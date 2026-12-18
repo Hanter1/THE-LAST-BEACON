@@ -31,6 +31,11 @@ namespace TheLastBeacon.Presentation.Player
         /// </summary>
         public float LookScale { get; set; } = 1f;
 
+        /// <summary>
+        /// The player's choice to pitch the camera with the mouse the other way round.
+        /// </summary>
+        public bool InvertY { get; set; }
+
         public void Initialize(ThirdPersonCameraSettings settings, float initialYaw)
         {
             if (settings == null)
@@ -53,7 +58,7 @@ namespace TheLastBeacon.Presentation.Player
             }
 
             _yaw += look.X * _settings.YawDegreesPerPixel * LookScale;
-            _pitch -= look.Y * _settings.PitchDegreesPerPixel * LookScale;
+            _pitch -= look.Y * _settings.PitchDegreesPerPixel * LookScale * (InvertY ? -1f : 1f);
             if (_pitch < _settings.MinPitchDegrees)
             {
                 _pitch = _settings.MinPitchDegrees;
