@@ -14,10 +14,13 @@ namespace TheLastBeacon.Presentation.UI
     {
         const float LowHealth = 0.25f;
 
+        static readonly Color RefillColor = new Color(1f, 0.78f, 0.4f, 1f);
+
         CombatActor _actor;
         Trail _health;
         Trail _stamina;
         Color _healthColor;
+        float _glow;
         bool _ready;
 
         public float HealthFill
@@ -58,7 +61,9 @@ namespace TheLastBeacon.Presentation.UI
             _stamina.Tick(Ratio(_actor.Stamina.Current, _actor.Stamina.Maximum), Time.deltaTime);
 
             float pulse = health > 0f && health < LowHealth ? 0.5f + (0.5f * Mathf.Sin(Time.time * 6f)) : 0f;
-            _health.Fill.color = Color.Lerp(_healthColor, new Color(1f, 0.35f, 0.28f, 1f), pulse * 0.6f);
+            Color color = Color.Lerp(_healthColor, new Color(1f, 0.35f, 0.28f, 1f), pulse * 0.6f);
+            _glow = Mathf.MoveTowards(_glow, _health.Refilling ? 1f : 0f, Time.deltaTime / (_health.Refilling ? 0.15f : 0.6f));
+            _health.Fill.color = Color.Lerp(color, RefillColor, _glow * 0.75f);
         }
 
         static float Ratio(float current, float maximum)
@@ -68,9 +73,13 @@ namespace TheLastBeacon.Presentation.UI
 
         sealed class Trail
         {
+            const float RefillJump = 0.02f;
+            const float RefillSpeed = 0.9f;
+
             readonly float _hold;
             readonly float _speed;
             float _value;
+            float _shown;
             float _trail;
             float _releaseAt;
 
@@ -84,12 +93,17 @@ namespace TheLastBeacon.Presentation.UI
 
             public Image Fill { get; }
 
+            /// <summary>True while a large gain, such as resting, is still filling in.</summary>
+            public bool Refilling { get; private set; }
+
             Image Back { get; }
 
             public void Snap(float value)
             {
                 _value = value;
+                _shown = value;
                 _trail = value;
+                Refilling = false;
                 Apply();
             }
 
@@ -100,19 +114,30 @@ namespace TheLastBeacon.Presentation.UI
                     _releaseAt = Time.time + _hold;
                 }
 
-                _value = value;
-                if (Time.time >= _releaseAt)
+                if (value > _shown + RefillJump)
                 {
-                    _trail = Mathf.MoveTowards(_trail, value, _speed * deltaTime);
+                    Refilling = true;
                 }
 
-                _trail = Mathf.Max(_trail, value);
+                _value = value;
+                _shown = Refilling ? Mathf.Min(Mathf.MoveTowards(_shown, value, RefillSpeed * deltaTime), value) : value;
+                if (_shown >= value - 0.0001f)
+                {
+                    Refilling = false;
+                }
+
+                if (Time.time >= _releaseAt)
+                {
+                    _trail = Mathf.MoveTowards(_trail, _shown, _speed * deltaTime);
+                }
+
+                _trail = Mathf.Max(_trail, _shown);
                 Apply();
             }
 
             void Apply()
             {
-                Fill.fillAmount = _value;
+                Fill.fillAmount = _shown;
                 Back.fillAmount = _trail;
             }
         }
