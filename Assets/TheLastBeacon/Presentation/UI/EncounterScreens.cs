@@ -7,19 +7,22 @@ using UnityEngine.UI;
 namespace TheLastBeacon.Presentation.UI
 {
     /// <summary>
-    /// The death and victory titles. On a player death the screen dims and the title
-    /// rises out of a dark band, then the screen goes black just before the respawn and
-    /// comes up again once the body is back on its feet, which hides the jump to the checkpoint. When the enemy falls a pale
-    /// title holds for a few seconds. It only reads both actors.
+    /// The screen titles. On a player death the screen dims and the title rises out of
+    /// a dark band, then the screen goes black just before the respawn and comes up again
+    /// once the body is back on its feet, which hides the jump to the checkpoint.
+    /// When the enemy falls, or someone calls Announce, a pale title holds for a few
+    /// seconds. It only reads both actors.
     /// </summary>
     public sealed class EncounterScreens : MonoBehaviour
     {
         const float DeathDelay = 0.6f;
         const float VictoryDelay = 1.2f;
-        const float VictoryHold = 3f;
+        const float BannerHold = 3f;
 
         static readonly Color DeathColor = new Color(0.6f, 0.07f, 0.05f, 1f);
         static readonly Color VictoryColor = new Color(1f, 0.9f, 0.64f, 1f);
+
+        public static readonly Color KindleColor = new Color(1f, 0.72f, 0.38f, 1f);
 
         CombatActor _player;
         CombatActor _enemy;
@@ -29,7 +32,9 @@ namespace TheLastBeacon.Presentation.UI
         bool _playerDead;
         bool _enemyDead;
         float _deathAt = -1f;
-        float _victoryAt = -1f;
+        float _bannerAt = -1f;
+        string _bannerText;
+        Color _bannerColor;
         float _riseAt = -1f;
 
         public string Title
@@ -66,13 +71,26 @@ namespace TheLastBeacon.Presentation.UI
             return screens;
         }
 
+        /// <summary>Holds a pale title for a few seconds unless the player is dead.</summary>
+        public void Announce(string text, Color color, float delay)
+        {
+            if (_player.IsDead || string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            _bannerText = text;
+            _bannerColor = color;
+            _bannerAt = Time.time + delay;
+        }
+
         void Update()
         {
             bool playerDead = _player.IsDead;
             if (playerDead && !_playerDead)
             {
                 _deathAt = Time.time + DeathDelay;
-                _victoryAt = -1f;
+                _bannerAt = -1f;
             }
             else if (!playerDead && _playerDead)
             {
@@ -85,7 +103,7 @@ namespace TheLastBeacon.Presentation.UI
             bool enemyDead = _enemy != null && _enemy.IsDead;
             if (enemyDead && !_enemyDead && !playerDead)
             {
-                _victoryAt = Time.time + VictoryDelay;
+                Announce("GUARD FELLED", VictoryColor, VictoryDelay);
             }
 
             _enemyDead = enemyDead;
@@ -98,9 +116,9 @@ namespace TheLastBeacon.Presentation.UI
             {
                 ShowRise(Time.time - _riseAt);
             }
-            else if (_victoryAt > 0f)
+            else if (_bannerAt > 0f)
             {
-                ShowVictory(Time.time - _victoryAt);
+                ShowBanner(Time.time - _bannerAt);
             }
             else
             {
@@ -140,7 +158,7 @@ namespace TheLastBeacon.Presentation.UI
             SetAlpha(veil, 0.85f * title, title);
         }
 
-        void ShowVictory(float t)
+        void ShowBanner(float t)
         {
             if (t < 0f)
             {
@@ -148,17 +166,17 @@ namespace TheLastBeacon.Presentation.UI
                 return;
             }
 
-            float total = 1f + VictoryHold + 1.5f;
+            float total = 1f + BannerHold + 1.5f;
             if (t >= total)
             {
-                _victoryAt = -1f;
+                _bannerAt = -1f;
                 SetAlpha(0f, 0f, 0f);
                 return;
             }
 
-            _title.text = "GUARD FELLED";
-            _title.color = VictoryColor;
-            float fade = t < 1f ? Smooth(t) : 1f - Smooth((t - 1f - VictoryHold) / 1.5f);
+            _title.text = _bannerText;
+            _title.color = _bannerColor;
+            float fade = t < 1f ? Smooth(t) : 1f - Smooth((t - 1f - BannerHold) / 1.5f);
             _title.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.98f, 1.03f, Mathf.Clamp01(t / total));
             SetAlpha(0f, 0.7f * fade, fade);
         }

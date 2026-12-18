@@ -314,7 +314,7 @@ namespace TheLastBeacon.Presentation.Composition
             player.BindEncounter(encounters);
             root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
             ArenaVitals.Create(root.transform, playerCombat);
-            EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
+            EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             BossHealthBar.Create(root.transform, enemyCombat, enemyBrain, "Fallen Guard");
             if (authoredLevel)
             {
@@ -332,6 +332,7 @@ namespace TheLastBeacon.Presentation.Composition
                     BonfirePromptView prompt = BonfirePromptView.Create(root.transform);
                     BonfireInteraction interaction = marker.gameObject.AddComponent<BonfireInteraction>();
                     interaction.Bind(player, session.PlayerInput, respawn, prompt);
+                    interaction.BindTitles(screens);
                 }
             }
 
