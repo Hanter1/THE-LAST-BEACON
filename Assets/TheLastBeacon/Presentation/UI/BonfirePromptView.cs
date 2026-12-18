@@ -32,11 +32,15 @@ namespace TheLastBeacon.Presentation.UI
                 throw new ArgumentNullException(nameof(parent));
             }
 
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = Resources.Load<Font>("Fonts/Cinzel-Regular");
+            if (font == null)
+            {
+                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            }
+
             if (font == null || font.material == null)
             {
-                throw new InvalidOperationException(
-                    "Built-in font 'LegacyRuntime.ttf' was not found.");
+                throw new InvalidOperationException("No font for the bonfire prompt.");
             }
 
             var canvasObject = new GameObject("BonfirePrompt");
@@ -49,32 +53,40 @@ namespace TheLastBeacon.Presentation.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            texture.SetPixel(0, 0, Color.white);
+            const int width = 64;
+            var texture = new Texture2D(width, 1, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            for (int x = 0; x < width; x++)
+            {
+                float u = Mathf.Abs(((x + 0.5f) / width * 2f) - 1f);
+                float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 1f, u));
+                texture.SetPixel(x, 0, new Color(1f, 1f, 1f, a));
+            }
+
             texture.Apply();
-            var sprite = Sprite.Create(texture, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
+            var sprite = Sprite.Create(texture, new Rect(0f, 0f, width, 1f), new Vector2(0.5f, 0.5f), 1f);
 
             var plateObject = new GameObject("Plate");
             plateObject.transform.SetParent(canvasObject.transform, false);
             var plate = plateObject.AddComponent<Image>();
             plate.sprite = sprite;
-            plate.color = new Color(0.05f, 0.05f, 0.06f, 0.82f);
+            plate.color = new Color(0f, 0f, 0f, 0.8f);
             plate.raycastTarget = false;
             RectTransform plateRect = plate.rectTransform;
-            plateRect.anchorMin = new Vector2(0.5f, 1f);
-            plateRect.anchorMax = new Vector2(0.5f, 1f);
-            plateRect.pivot = new Vector2(0.5f, 1f);
-            plateRect.anchoredPosition = new Vector2(0f, -28f);
-            plateRect.sizeDelta = new Vector2(280f, 52f);
+            plateRect.anchorMin = new Vector2(0.5f, 0f);
+            plateRect.anchorMax = new Vector2(0.5f, 0f);
+            plateRect.pivot = new Vector2(0.5f, 0f);
+            plateRect.anchoredPosition = new Vector2(0f, 190f);
+            plateRect.sizeDelta = new Vector2(760f, 54f);
 
             var textObject = new GameObject("Label");
             textObject.transform.SetParent(plateObject.transform, false);
             var text = textObject.AddComponent<Text>();
             text.font = font;
             text.material = font.material;
-            text.fontSize = 28;
+            text.fontSize = 30;
             text.alignment = TextAnchor.MiddleCenter;
-            text.color = new Color(0.96f, 0.9f, 0.78f, 1f);
+            text.color = new Color(0.95f, 0.88f, 0.72f, 1f);
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.raycastTarget = false;

@@ -6,11 +6,16 @@ using UnityEngine.UI;
 namespace TheLastBeacon.Presentation.UI
 {
     /// <summary>
-    /// Builds the overlay health and stamina readout and binds it to the player.
-    /// Called only from <see cref="Composition.PlayableWorldBuilder"/>.
+    /// Builds the overlay health and stamina bars in the top-left corner and binds them
+    /// to the player. Called only from <see cref="Composition.PlayableWorldBuilder"/>.
     /// </summary>
     public static class ArenaVitals
     {
+        const float Left = 48f;
+        const float Top = 44f;
+        const float HealthWidth = 440f;
+        const float StaminaWidth = 340f;
+
         public static PlayerVitalsView Create(Transform parent, CombatActor player)
         {
             if (parent == null)
@@ -21,13 +26,6 @@ namespace TheLastBeacon.Presentation.UI
             if (player == null)
             {
                 throw new ArgumentNullException(nameof(player));
-            }
-
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font == null)
-            {
-                throw new InvalidOperationException(
-                    "Built-in font 'LegacyRuntime.ttf' was not found.");
             }
 
             Sprite white = WhiteSprite();
@@ -41,56 +39,48 @@ namespace TheLastBeacon.Presentation.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            var panel = CreateImage(
+            Image[] health = CreateBar(
                 canvasObject.transform,
-                "Panel",
-                white,
-                new Color(0.05f, 0.05f, 0.06f, 0.72f),
-                24f,
-                24f,
-                360f,
-                92f);
-            var healthLabel = CreateLabel(panel.transform, "HealthLabel", font, 16, 12f, 8f, 336f, 22f);
-            var healthFill = CreateBar(
-                panel.transform,
                 "Health",
                 white,
-                new Color(0.22f, 0.08f, 0.08f, 0.95f),
-                new Color(0.74f, 0.18f, 0.16f, 1f),
-                12f,
-                34f,
-                336f,
-                16f);
-            var staminaLabel = CreateLabel(panel.transform, "StaminaLabel", font, 16, 12f, 54f, 336f, 18f);
-            var staminaFill = CreateBar(
-                panel.transform,
+                new Color(0.12f, 0.04f, 0.04f, 0.92f),
+                new Color(0.86f, 0.68f, 0.32f, 1f),
+                new Color(0.62f, 0.08f, 0.06f, 1f),
+                Top,
+                HealthWidth,
+                12f);
+            Image[] stamina = CreateBar(
+                canvasObject.transform,
                 "Stamina",
                 white,
-                new Color(0.16f, 0.14f, 0.08f, 0.95f),
-                new Color(0.78f, 0.62f, 0.22f, 1f),
-                12f,
-                74f,
-                336f,
-                12f);
+                new Color(0.05f, 0.08f, 0.04f, 0.92f),
+                new Color(0.7f, 0.78f, 0.5f, 1f),
+                new Color(0.34f, 0.52f, 0.22f, 1f),
+                Top + 24f,
+                StaminaWidth,
+                8f);
 
             var view = canvasObject.AddComponent<PlayerVitalsView>();
-            view.Initialize(player, healthFill, staminaFill, healthLabel, staminaLabel);
+            view.Initialize(player, health[1], health[0], stamina[1], stamina[0]);
             return view;
         }
 
-        static Image CreateBar(
+        static Image[] CreateBar(
             Transform parent,
             string name,
             Sprite sprite,
             Color back,
+            Color trail,
             Color fill,
-            float x,
             float y,
             float width,
             float height)
         {
-            CreateImage(parent, name + "Back", sprite, back, x, y, width, height);
-            return CreateImage(parent, name + "Fill", sprite, fill, x, y, width, height, true);
+            CreateImage(parent, name + "Frame", sprite, new Color(0.01f, 0.01f, 0.01f, 0.8f), Left - 2f, y - 2f, width + 4f, height + 4f, false);
+            CreateImage(parent, name + "Back", sprite, back, Left, y, width, height, false);
+            Image trailImage = CreateImage(parent, name + "Trail", sprite, trail, Left, y, width, height, true);
+            Image fillImage = CreateImage(parent, name + "Fill", sprite, fill, Left, y, width, height, true);
+            return new[] { trailImage, fillImage };
         }
 
         static Image CreateImage(
@@ -102,7 +92,7 @@ namespace TheLastBeacon.Presentation.UI
             float y,
             float width,
             float height,
-            bool filled = false)
+            bool filled)
         {
             var item = new GameObject(name);
             item.transform.SetParent(parent, false);
@@ -118,49 +108,13 @@ namespace TheLastBeacon.Presentation.UI
                 image.fillAmount = 1f;
             }
 
-            Place(item.GetComponent<RectTransform>(), x, y, width, height);
-            return image;
-        }
-
-        static Text CreateLabel(
-            Transform parent,
-            string name,
-            Font font,
-            int size,
-            float x,
-            float y,
-            float width,
-            float height)
-        {
-            var item = new GameObject(name);
-            item.transform.SetParent(parent, false);
-            var text = item.AddComponent<Text>();
-            if (font.material == null)
-            {
-                throw new InvalidOperationException("Built-in font 'LegacyRuntime.ttf' has no material.");
-            }
-
-            text.font = font;
-            text.material = font.material;
-            text.fontSize = size;
-            text.supportRichText = false;
-            text.alignment = TextAnchor.MiddleLeft;
-            text.color = new Color(0.93f, 0.9f, 0.84f, 1f);
-            text.horizontalOverflow = HorizontalWrapMode.Overflow;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
-            text.raycastTarget = false;
-            text.text = name;
-            Place(item.GetComponent<RectTransform>(), x, y, width, height);
-            return text;
-        }
-
-        static void Place(RectTransform rect, float x, float y, float width, float height)
-        {
+            RectTransform rect = item.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 1f);
             rect.anchoredPosition = new Vector2(x, -y);
             rect.sizeDelta = new Vector2(width, height);
+            return image;
         }
 
         static Sprite WhiteSprite()
