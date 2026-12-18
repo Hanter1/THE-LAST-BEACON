@@ -316,6 +316,7 @@ namespace TheLastBeacon.Presentation.Composition
             root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
             ArenaVitals.Create(root.transform, playerCombat);
             EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
+            DeathMood.Create(root.transform, playerCombat);
             BossHealthBar.Create(root.transform, enemyCombat, enemyBrain, "Fallen Guard");
             LockOnMarker.Create(root.transform, lockOn);
             GameMenus menus = GameMenus.Create(root.transform, session.PlayerInput, playerCombat, rig, showTitle);
