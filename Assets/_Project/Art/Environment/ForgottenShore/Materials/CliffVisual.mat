@@ -47,6 +47,18 @@ Material:
         m_Texture: {fileID: 2800000, guid: b463e4171726dae45ae34c79bc6afb6f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _PathBump:
+        m_Texture: {fileID: 2800000, guid: 25ae2c501d3d12240b1e6f6b0848939c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PathMap:
+        m_Texture: {fileID: 2800000, guid: 2b388524401e0c341a1b4c23ba9c4a23, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _PathRough:
+        m_Texture: {fileID: 2800000, guid: f986b92f13ec262488a6925d180ae76c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _RoughMap:
         m_Texture: {fileID: 2800000, guid: ce13c6717ff46324a83c14836f5cd2b8, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -58,12 +70,19 @@ Material:
     - _DetailStrength: 0.55
     - _EdgeTileMetres: 4.6
     - _EdgeWidth: 0
+    - _GroundVariation: 1
     - _NormalScale: 1.6
     - _PathBlend: 1
+    - _PathTileMetres: 1.1
     - _TileMetres: 4.6
     m_Colors:
     - _BaseColor: {r: 0.4, g: 0.39, b: 0.37, a: 1}
     - _CliffColor: {r: 0.82, g: 0.8, b: 0.78, a: 1}
     - _EdgeTint: {r: 0.7, g: 0.72, b: 0.74, a: 1}
+    - _HighTint: {r: 1.08, g: 0.98, b: 0.86, a: 1}
+    - _LowTint: {r: 0.86, g: 0.86, b: 0.88, a: 1}
+    - _MossTint: {r: 0.62, g: 0.7, b: 0.46, a: 1}
+    - _PathColor: {r: 0.3, g: 0.23, b: 0.17, a: 1}
+    - _WetTint: {r: 0.42, g: 0.42, b: 0.44, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

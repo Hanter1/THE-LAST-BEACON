@@ -25,12 +25,12 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _FoamDistance: 1.8
+    - _FoamDistance: 4.5
     - _Smoothness: 0.62
     - _Specular: 0.35
     m_Colors:
     - _DeepColor: {r: 0.02, g: 0.04, b: 0.05, a: 1}
-    - _FoamColor: {r: 0.4, g: 0.44, b: 0.46, a: 1}
+    - _FoamColor: {r: 0.62, g: 0.66, b: 0.68, a: 1}
     - _ReflectColor: {r: 0.46, g: 0.52, b: 0.58, a: 1}
     - _ShallowColor: {r: 0.055, g: 0.078, b: 0.086, a: 1}
     - _WaveA: {r: 0.32, g: 0.2, b: 0.45, a: 0}
