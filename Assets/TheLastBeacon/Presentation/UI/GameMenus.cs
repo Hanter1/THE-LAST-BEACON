@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TheLastBeacon.Application.Input;
 using TheLastBeacon.Domain.Combat;
+using TheLastBeacon.Presentation.Player;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,13 +13,18 @@ namespace TheLastBeacon.Presentation.UI
     /// is up, gameplay input reads as released. Pausing stops time and audio; it is not
     /// offered while the player is dead. Menus run on unscaled time, and their own sounds
     /// ignore the listener pause. Under the title the other overlay canvases are hidden,
-    /// except those that fade themselves through their own CanvasGroup.
+    /// except those that fade themselves through their own CanvasGroup. The pause menu
+    /// holds the saved volume and mouse sensitivity; both are applied when the menus are created.
     /// </summary>
     public sealed class GameMenus : MonoBehaviour
     {
         const float LeaveSeconds = 1.2f;
         const float DawnSeconds = 1.6f;
         const float QuitSeconds = 0.9f;
+        const float RepeatDelay = 0.35f;
+        const float RepeatGap = 0.07f;
+        const string ChooseHint = "W / S  choose        Enter  confirm";
+        const string AdjustHint = "W / S  choose        A / D  adjust        Esc  back";
 
         static readonly Color Idle = new Color(0.78f, 0.74f, 0.66f, 0.55f);
         static readonly Color Lit = new Color(1f, 0.86f, 0.58f, 1f);
@@ -29,12 +35,14 @@ namespace TheLastBeacon.Presentation.UI
             Title,
             Leaving,
             Paused,
+            Settings,
             Quitting
         }
 
         readonly List<CanvasGroup> _hud = new List<CanvasGroup>();
         IPlayerInput _input;
         CombatActor _player;
+        ThirdPersonCameraRig _rig;
         CanvasGroup _group;
         Image _veil;
         Image _fader;
@@ -47,7 +55,10 @@ namespace TheLastBeacon.Presentation.UI
         AudioClip _confirmClip;
         Mode _mode;
         int _selected;
+        int _count;
         int _lastStep;
+        int _lastSide;
+        float _repeatAt;
         float _leaveAt;
         float _dawnAt = -DawnSeconds;
         float _quitAt;
@@ -56,7 +67,7 @@ namespace TheLastBeacon.Presentation.UI
 
         public bool IsPaused
         {
-            get { return _mode == Mode.Paused; }
+            get { return _mode == Mode.Paused || _mode == Mode.Settings; }
         }
 
         public bool IsTitleUp
@@ -64,7 +75,12 @@ namespace TheLastBeacon.Presentation.UI
             get { return _mode == Mode.Title || _mode == Mode.Leaving; }
         }
 
-        public static GameMenus Create(Transform parent, IPlayerInput input, CombatActor player, bool showTitle)
+        public static GameMenus Create(
+            Transform parent,
+            IPlayerInput input,
+            CombatActor player,
+            ThirdPersonCameraRig rig,
+            bool showTitle)
         {
             if (parent == null)
             {
@@ -93,6 +109,7 @@ namespace TheLastBeacon.Presentation.UI
             var menus = canvasObject.AddComponent<GameMenus>();
             menus._input = input ?? throw new ArgumentNullException(nameof(input));
             menus._player = player ?? throw new ArgumentNullException(nameof(player));
+            menus._rig = rig;
             menus._group = group;
             menus._veil = Fill(canvasObject.transform, "Veil");
             menus._heading = Label(canvasObject.transform, font, 128, 0.6f, 0.74f);
@@ -100,10 +117,10 @@ namespace TheLastBeacon.Presentation.UI
             menus._items = new[]
             {
                 Label(canvasObject.transform, font, 40, 0.33f, 0.39f),
-                Label(canvasObject.transform, font, 40, 0.26f, 0.32f)
+                Label(canvasObject.transform, font, 40, 0.26f, 0.32f),
+                Label(canvasObject.transform, font, 40, 0.19f, 0.25f)
             };
             menus._hint = Label(canvasObject.transform, font, 22, 0.04f, 0.09f);
-            menus._hint.text = "W / S  choose        Enter  confirm";
             menus._hint.color = new Color(0.7f, 0.66f, 0.6f, 0.6f);
             menus._fader = Fill(canvasObject.transform, "Fader");
             menus._fader.color = Color.clear;
@@ -113,6 +130,7 @@ namespace TheLastBeacon.Presentation.UI
             menus._audio.ignoreListenerPause = true;
             menus._moveClip = Resources.Load<AudioClip>("UIAudio/MenuMove");
             menus._confirmClip = Resources.Load<AudioClip>("UIAudio/MenuConfirm");
+            menus.ApplySettings();
             if (showTitle)
             {
                 menus.ShowTitle();
@@ -179,10 +197,31 @@ namespace TheLastBeacon.Presentation.UI
                         Play(_moveClip, 0.6f);
                         Resume();
                     }
+                    else if (_input.ConfirmPressed && _selected == 1)
+                    {
+                        Play(_moveClip, 0.6f);
+                        ShowSettings();
+                    }
                     else if (_input.ConfirmPressed)
                     {
                         Play(_confirmClip, 0.7f);
                         BeginQuit();
+                    }
+
+                    break;
+                case Mode.Settings:
+                    Navigate();
+                    int side = Side();
+                    if (side != 0 && _selected < 2)
+                    {
+                        Adjust(side);
+                    }
+
+                    if (_input.PausePressed || (_input.ConfirmPressed && _selected == 2))
+                    {
+                        Play(_moveClip, 0.6f);
+                        PlayerSettings.Save();
+                        ShowPausePage(1);
                     }
 
                     break;
@@ -208,7 +247,7 @@ namespace TheLastBeacon.Presentation.UI
 
         void OnDestroy()
         {
-            if (_mode == Mode.Paused || _mode == Mode.Quitting)
+            if (_mode == Mode.Paused || _mode == Mode.Settings || _mode == Mode.Quitting)
             {
                 Time.timeScale = 1f;
                 AudioListener.pause = false;
@@ -228,23 +267,96 @@ namespace TheLastBeacon.Presentation.UI
             _heading.color = new Color(0.94f, 0.89f, 0.8f, 1f);
             _subtitle.text = "The Forgotten Shore";
             _subtitle.color = new Color(0.8f, 0.72f, 0.6f, 0.75f);
+            _hint.text = ChooseHint;
             SetItems("Begin", "Quit");
             _group.alpha = 1f;
         }
 
         void Pause()
         {
-            _mode = Mode.Paused;
             _input.Suspended = true;
-            _selected = 0;
             Time.timeScale = 0f;
             AudioListener.pause = true;
             _veil.color = new Color(0f, 0f, 0f, 0.62f);
-            _heading.text = "Paused";
             _heading.color = new Color(0.9f, 0.85f, 0.76f, 1f);
             _subtitle.text = string.Empty;
-            SetItems("Resume", "Quit");
             _group.alpha = 1f;
+            ShowPausePage(0);
+        }
+
+        void ShowPausePage(int selected)
+        {
+            _mode = Mode.Paused;
+            _selected = selected;
+            _heading.text = "Paused";
+            _hint.text = ChooseHint;
+            SetItems("Resume", "Settings", "Quit");
+        }
+
+        void ShowSettings()
+        {
+            _mode = Mode.Settings;
+            _selected = 0;
+            _lastSide = 0;
+            _heading.text = "Settings";
+            _hint.text = AdjustHint;
+            SetItems(VolumeLabel(), MouseLabel(), "Back");
+        }
+
+        void Adjust(int side)
+        {
+            if (_selected == 0)
+            {
+                PlayerSettings.Volume = Mathf.Round((PlayerSettings.Volume + (side * 0.05f)) * 20f) / 20f;
+                _items[0].text = VolumeLabel();
+            }
+            else
+            {
+                PlayerSettings.LookScale = Mathf.Round((PlayerSettings.LookScale + (side * 0.1f)) * 10f) / 10f;
+                _items[1].text = MouseLabel();
+            }
+
+            ApplySettings();
+            Play(_moveClip, 0.45f);
+        }
+
+        void ApplySettings()
+        {
+            AudioListener.volume = PlayerSettings.Volume;
+            if (_rig != null)
+            {
+                _rig.LookScale = PlayerSettings.LookScale;
+            }
+        }
+
+        static string VolumeLabel()
+        {
+            return "Volume   <  " + Mathf.RoundToInt(PlayerSettings.Volume * 100f) + "%  >";
+        }
+
+        static string MouseLabel()
+        {
+            return "Mouse   <  " + PlayerSettings.LookScale.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "  >";
+        }
+
+        int Side()
+        {
+            float x = _input.Navigate.X;
+            int side = x > 0.5f ? 1 : (x < -0.5f ? -1 : 0);
+            int fire = 0;
+            if (side != 0 && side != _lastSide)
+            {
+                fire = side;
+                _repeatAt = Time.unscaledTime + RepeatDelay;
+            }
+            else if (side != 0 && Time.unscaledTime >= _repeatAt)
+            {
+                fire = side;
+                _repeatAt = Time.unscaledTime + RepeatGap;
+            }
+
+            _lastSide = side;
+            return fire;
         }
 
         void Resume()
@@ -282,14 +394,18 @@ namespace TheLastBeacon.Presentation.UI
             _hint.enabled = visible;
             for (int i = 0; i < _items.Length; i++)
             {
-                _items[i].enabled = visible;
+                _items[i].enabled = visible && i < _count;
             }
         }
 
-        void SetItems(string first, string second)
+        void SetItems(params string[] labels)
         {
-            _items[0].text = first;
-            _items[1].text = second;
+            _count = Mathf.Min(labels.Length, _items.Length);
+            for (int i = 0; i < _items.Length; i++)
+            {
+                _items[i].text = i < _count ? labels[i] : string.Empty;
+            }
+
             Show(true);
             Highlight();
         }
@@ -300,7 +416,7 @@ namespace TheLastBeacon.Presentation.UI
             int step = y > 0.5f ? -1 : (y < -0.5f ? 1 : 0);
             if (step != 0 && step != _lastStep)
             {
-                int next = Mathf.Clamp(_selected + step, 0, _items.Length - 1);
+                int next = Mathf.Clamp(_selected + step, 0, _count - 1);
                 if (next != _selected)
                 {
                     _selected = next;
