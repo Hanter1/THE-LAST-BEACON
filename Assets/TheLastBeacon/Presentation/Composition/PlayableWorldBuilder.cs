@@ -314,6 +314,7 @@ namespace TheLastBeacon.Presentation.Composition
             player.BindEncounter(encounters);
             root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
             ArenaVitals.Create(root.transform, playerCombat);
+            EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             if (authoredLevel)
             {
                 FallZone zone = FallZone.FindActive();

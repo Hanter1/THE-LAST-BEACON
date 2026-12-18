@@ -6,13 +6,16 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.World
 {
     /// <summary>
-    /// After a combat death, waits out the death clip and puts the body on the
+    /// After a combat death, waits out the death clip and the death title and puts the body on the
     /// same checkpoint a fall uses. Enemies stay where they are. Only a rest
     /// restores them. A second death after the body is alive returns again.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class PlayerDeathReturn : MonoBehaviour
     {
+        /// <summary>The body stays down at least this long so the death title can play out.</summary>
+        public const float RespawnDelay = 4.5f;
+
         ThirdPersonPlayer _player;
         RespawnSite _site;
         Transform _entrance;
@@ -47,7 +50,7 @@ namespace TheLastBeacon.Presentation.World
                 _diedAt = Time.time;
             }
 
-            if (Time.time - _diedAt < _clipSeconds || _player.RecoveryInProgress)
+            if (Time.time - _diedAt < Mathf.Max(_clipSeconds, RespawnDelay) || _player.RecoveryInProgress)
             {
                 return;
             }
