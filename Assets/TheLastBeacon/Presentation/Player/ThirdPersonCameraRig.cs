@@ -26,6 +26,11 @@ namespace TheLastBeacon.Presentation.Player
             get { return _ready ? _settings.LockMaxYawDegreesPerSecond : 0f; }
         }
 
+        /// <summary>
+        /// The player's mouse sensitivity, multiplying free look only. 1 is the tuned speed.
+        /// </summary>
+        public float LookScale { get; set; } = 1f;
+
         public void Initialize(ThirdPersonCameraSettings settings, float initialYaw)
         {
             if (settings == null)
@@ -47,8 +52,8 @@ namespace TheLastBeacon.Presentation.Player
                 throw new InvalidOperationException("Camera rig is not initialized.");
             }
 
-            _yaw += look.X * _settings.YawDegreesPerPixel;
-            _pitch -= look.Y * _settings.PitchDegreesPerPixel;
+            _yaw += look.X * _settings.YawDegreesPerPixel * LookScale;
+            _pitch -= look.Y * _settings.PitchDegreesPerPixel * LookScale;
             if (_pitch < _settings.MinPitchDegrees)
             {
                 _pitch = _settings.MinPitchDegrees;
