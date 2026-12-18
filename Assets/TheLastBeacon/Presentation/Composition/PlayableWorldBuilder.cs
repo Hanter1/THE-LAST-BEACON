@@ -264,7 +264,7 @@ namespace TheLastBeacon.Presentation.Composition
             SetLayerRecursively(playerObject, playerLayer);
             var playerFeedback = playerObject.AddComponent<CombatFeedback>();
             playerFeedback.Initialize(playerCombat, false);
-            playerObject.AddComponent<CharacterSounds>().Initialize(playerCombat, false, 0.8f);
+            playerObject.AddComponent<CharacterSounds>().Initialize(playerCombat, false, 0.8f, true);
             var lockOn = playerObject.AddComponent<TargetLockOnController>();
             lockOn.Initialize(LockOnTuning.CreateDefault(), pivotObject.transform, playerLayer);
             var player = playerObject.AddComponent<ThirdPersonPlayer>();
