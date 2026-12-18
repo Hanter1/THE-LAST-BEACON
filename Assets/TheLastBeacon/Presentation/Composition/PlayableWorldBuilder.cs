@@ -315,6 +315,7 @@ namespace TheLastBeacon.Presentation.Composition
             root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
             ArenaVitals.Create(root.transform, playerCombat);
             EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
+            BossHealthBar.Create(root.transform, enemyCombat, enemyBrain, "Fallen Guard");
             if (authoredLevel)
             {
                 FallZone zone = FallZone.FindActive();

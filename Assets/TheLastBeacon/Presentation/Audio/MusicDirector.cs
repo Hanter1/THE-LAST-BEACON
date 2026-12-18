@@ -1,6 +1,7 @@
 using System;
 using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Domain.Enemy;
+using TheLastBeacon.Presentation.Enemy;
 using UnityEngine;
 
 namespace TheLastBeacon.Presentation.Audio
@@ -42,7 +43,7 @@ namespace TheLastBeacon.Presentation.Audio
                 return;
             }
 
-            if (Engaged())
+            if (EnemyEngagement.IsEngaged(_enemy))
             {
                 _lastEngaged = Time.time;
             }
@@ -92,21 +93,6 @@ namespace TheLastBeacon.Presentation.Audio
             }
 
             Fade(_explore, fighting ? ExploreDucked : ExploreVolume, fighting ? 0.5f : 0.12f);
-        }
-
-        bool Engaged()
-        {
-            switch (_enemy.Mode)
-            {
-                case EnemyMode.Chase:
-                case EnemyMode.Telegraph:
-                case EnemyMode.Attack:
-                case EnemyMode.Recovery:
-                case EnemyMode.Stunned:
-                    return !_enemy.WantsReturn;
-                default:
-                    return false;
-            }
         }
 
         AudioSource CreateSource(AudioClip clip, bool loop)
