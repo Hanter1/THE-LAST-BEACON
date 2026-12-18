@@ -68,9 +68,23 @@ namespace TheLastBeacon.Presentation.UI
             float speed = 1f / (dead ? SinkSeconds : RiseSeconds);
             _weight = Mathf.MoveTowards(_weight, dead ? 1f : 0f, speed * Time.deltaTime);
             float eased = _weight * _weight * (3f - (2f * _weight));
-            _volume.weight = eased;
-            _volume.enabled = eased > 0.001f;
+            if (!Mathf.Approximately(eased, _volume.weight))
+            {
+                _volume.weight = eased;
+                _volume.enabled = eased > 0.001f;
+                RefreshCameraGrade();
+            }
+
             ApplyMuffle(eased);
+        }
+
+        static void RefreshCameraGrade()
+        {
+            Camera camera = Camera.main;
+            if (camera != null)
+            {
+                camera.UpdateVolumeStack();
+            }
         }
 
         void OnDisable()
@@ -112,11 +126,11 @@ namespace TheLastBeacon.Presentation.UI
             VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
             ColorAdjustments color = profile.Add<ColorAdjustments>(true);
             color.saturation.Override(-85f);
-            color.postExposure.Override(-0.35f);
+            color.postExposure.Override(-0.15f);
             color.contrast.Override(12f);
             Vignette vignette = profile.Add<Vignette>(true);
             vignette.color.Override(Color.black);
-            vignette.intensity.Override(0.42f);
+            vignette.intensity.Override(0.35f);
             vignette.smoothness.Override(0.6f);
 
             Volume volume = owner.AddComponent<Volume>();

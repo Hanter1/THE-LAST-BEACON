@@ -1,17 +1,33 @@
+using TheLastBeacon.Presentation.Audio;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace TheLastBeacon.Presentation.World
 {
     /// <summary>
-    /// The flare when the player rests: a column of embers, a short warm glow and the
-    /// kindling sound. Visual and audio only; resting itself is BonfireInteraction's job.
+    /// The flare when the player rests: a column of embers, a short warm glow, the
+    /// kindling sound with a soft chord over it, and a warm wash across the screen.
+    /// Visual and audio only; resting itself is BonfireInteraction's job.
     /// </summary>
     public sealed class BonfireKindle : MonoBehaviour
     {
+        const float WashIn = 0.3f;
+        const float WashOut = 2.2f;
+        const float WarmthVolume = 0.55f;
+
         ParticleSystem _embers;
         ParticleSystem _glow;
         AudioSource _audio;
         AudioClip _clip;
+        AudioSource _warmth;
+        Volume _wash;
+        float _washAt = -1f;
+
+        public float Wash
+        {
+            get { return _wash != null ? _wash.weight : 0f; }
+        }
 
         public static BonfireKindle Create(Transform fire)
         {
@@ -35,6 +51,12 @@ namespace TheLastBeacon.Presentation.World
             kindle._audio.minDistance = 3f;
             kindle._audio.maxDistance = 30f;
             kindle._audio.dopplerLevel = 0f;
+            kindle._warmth = host.AddComponent<AudioSource>();
+            kindle._warmth.clip = Resources.Load<AudioClip>("WorldAudio/RestWarmth");
+            kindle._warmth.playOnAwake = false;
+            kindle._warmth.spatialBlend = 0f;
+            SoundMix.Manage(kindle._warmth);
+            kindle._wash = CreateWash(host);
             return kindle;
         }
 
@@ -50,6 +72,65 @@ namespace TheLastBeacon.Presentation.World
             {
                 _audio.PlayOneShot(_clip, 0.9f);
             }
+
+            if (_warmth.clip != null)
+            {
+                _warmth.volume = WarmthVolume * SoundMix.Effects;
+                _warmth.Play();
+            }
+
+            _washAt = Time.time;
+        }
+
+        void Update()
+        {
+            if (_washAt < 0f)
+            {
+                return;
+            }
+
+            float t = Time.time - _washAt;
+            float weight = t < WashIn ? Smooth(t / WashIn) : 1f - Smooth((t - WashIn) / WashOut);
+            if (t >= WashIn + WashOut)
+            {
+                _washAt = -1f;
+                weight = 0f;
+            }
+
+            _wash.weight = weight;
+            _wash.enabled = weight > 0.001f;
+            Camera camera = Camera.main;
+            if (camera != null)
+            {
+                camera.UpdateVolumeStack();
+            }
+        }
+
+        static float Smooth(float x)
+        {
+            x = Mathf.Clamp01(x);
+            return x * x * (3f - (2f * x));
+        }
+
+        static Volume CreateWash(GameObject owner)
+        {
+            VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            ColorAdjustments color = profile.Add<ColorAdjustments>(true);
+            color.colorFilter.Override(new Color(1f, 0.84f, 0.66f, 1f));
+            color.postExposure.Override(0.35f);
+            color.saturation.Override(12f);
+            Vignette vignette = profile.Add<Vignette>(true);
+            vignette.color.Override(new Color(0.35f, 0.12f, 0.02f, 1f));
+            vignette.intensity.Override(0.3f);
+            vignette.smoothness.Override(0.7f);
+
+            Volume volume = owner.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 40f;
+            volume.sharedProfile = profile;
+            volume.weight = 0f;
+            volume.enabled = false;
+            return volume;
         }
 
         static ParticleSystem Embers(Transform parent, Material material)
