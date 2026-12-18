@@ -8,6 +8,10 @@ Shader "TheLastBeacon/LayeredSky"
         _Contrast ("Contrast", Float) = 2.4
         _Pivot ("Pivot", Float) = 0.78
         _Rotation ("Rotation", Range(0, 360)) = 0
+        _ZenithTint ("Zenith Tint", Color) = (1, 1, 1, 1)
+        _GlowColor ("Horizon Glow", Color) = (0, 0, 0, 1)
+        _GlowAzimuth ("Glow Azimuth", Range(0, 360)) = 0
+        _GlowSpread ("Glow Spread", Float) = 2.5
     }
 
     SubShader
@@ -38,6 +42,10 @@ Shader "TheLastBeacon/LayeredSky"
             float _Contrast;
             float _Pivot;
             float _Rotation;
+            float4 _ZenithTint;
+            float4 _GlowColor;
+            float _GlowAzimuth;
+            float _GlowSpread;
 
             struct Attributes
             {
@@ -82,7 +90,17 @@ Shader "TheLastBeacon/LayeredSky"
                 float luma = max(dot(color, float3(0.2126, 0.7152, 0.0722)), 0.0001);
                 float shaped = _Pivot * pow(luma / _Pivot, _Contrast);
                 color *= shaped / luma;
-                color *= _Tint.rgb * 4.59479380 * _Exposure;
+                float3 n = normalize(input.direction);
+                float up = smoothstep(0.02, 0.65, n.y);
+                color *= lerp(_Tint.rgb, _ZenithTint.rgb, up) * 4.59479380 * _Exposure;
+
+                float2 glowDir;
+                sincos(radians(_GlowAzimuth), glowDir.x, glowDir.y);
+                float toward = saturate(dot(normalize(n.xz + 1e-5), glowDir) * 0.5 + 0.5);
+                float band = 1.0 - smoothstep(-0.04, 0.32, n.y);
+                band *= smoothstep(-0.12, 0.0, n.y);
+                float glow = band * pow(toward, _GlowSpread);
+                color += _GlowColor.rgb * glow * lerp(0.6, 1.0, saturate(luma * 3.0));
                 return float4(color, 1);
             }
             ENDHLSL
