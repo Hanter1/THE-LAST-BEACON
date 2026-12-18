@@ -5,10 +5,9 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.Combat
 {
     /// <summary>
-    /// A short tone, a small flash, and a floating number when a hit lands.
-    /// A blocked hit uses a higher tone and a blue flash. A dodge leaves a faint ghost;
-    /// its rustle comes from CharacterSounds.
-    /// There is no particle package. Missing shaders skip the mesh and still play the tone.
+    /// A small flash and a floating number when a hit lands. A blocked hit uses a blue
+    /// flash. A dodge leaves a faint ghost. The sounds of all three come from CharacterSounds.
+    /// There is no particle package. Missing shaders skip the mesh.
     /// </summary>
     public sealed class CombatFeedback : MonoBehaviour
     {
@@ -16,11 +15,7 @@ namespace TheLastBeacon.Presentation.Combat
         const float NumberSeconds = 0.55f;
         const float GhostSeconds = 0.16f;
 
-        static AudioClip _hitClip;
-        static AudioClip _blockClip;
-
         CombatActor _actor;
-        AudioSource _audio;
         int _seenHits;
         bool _sawDodge;
         bool _ready;
@@ -34,10 +29,6 @@ namespace TheLastBeacon.Presentation.Combat
 
             _actor = actor;
             _seenHits = actor.ReceivedHitCount;
-            _audio = gameObject.AddComponent<AudioSource>();
-            _audio.playOnAwake = false;
-            _audio.spatialBlend = 0.8f;
-            _audio.volume = 0.35f;
             _ready = true;
         }
 
@@ -68,22 +59,12 @@ namespace TheLastBeacon.Presentation.Combat
 
             if (hit.Blocked)
             {
-                Play(BlockClip());
                 SpawnFlash(new Color(0.45f, 0.65f, 0.95f));
                 return;
             }
 
-            Play(HitClip());
             SpawnFlash(new Color(0.95f, 0.85f, 0.55f));
             SpawnNumber(hit.HealthLost);
-        }
-
-        void Play(AudioClip clip)
-        {
-            if (clip != null && _audio != null)
-            {
-                _audio.PlayOneShot(clip);
-            }
         }
 
         void SpawnFlash(Color color)
@@ -171,61 +152,6 @@ namespace TheLastBeacon.Presentation.Combat
 
             ghost.GetComponent<Renderer>().sharedMaterial = material;
             Destroy(ghost, GhostSeconds);
-        }
-
-        static AudioClip HitClip()
-        {
-            if (_hitClip == null)
-            {
-                _hitClip = Tone("hit-tone", 180f, 0.05f);
-            }
-
-            return _hitClip;
-        }
-
-        static AudioClip BlockClip()
-        {
-            if (_blockClip == null)
-            {
-                _blockClip = Tone("block-tone", 420f, 0.04f);
-            }
-
-            return _blockClip;
-        }
-
-        static AudioClip Tone(string name, float frequency, float seconds)
-        {
-            int rate = 44100;
-            int count = Mathf.Max(1, Mathf.RoundToInt(rate * seconds));
-            int cursor = 0;
-            return AudioClip.Create(
-                name,
-                count,
-                1,
-                rate,
-                false,
-                data =>
-                {
-                    for (int i = 0; i < data.Length; i++)
-                    {
-                        int sample = cursor + i;
-                        if (sample >= count)
-                        {
-                            data[i] = 0f;
-                            continue;
-                        }
-
-                        float time = sample / (float)rate;
-                        float envelope = 1f - (sample / (float)count);
-                        data[i] = Mathf.Sin((2f * Mathf.PI * frequency * time)) * envelope * 0.45f;
-                    }
-
-                    cursor += data.Length;
-                },
-                position =>
-                {
-                    cursor = position;
-                });
         }
     }
 }

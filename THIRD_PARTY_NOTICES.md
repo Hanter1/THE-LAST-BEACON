@@ -34,8 +34,8 @@ Three tent meshes from Nature Kit 2.1, under `Assets/_Project/Art/Environment/Fo
 
 Character sounds under `Assets/TheLastBeacon/Audio/Characters/Resources/CharacterAudio/`, also CC0 1.0 Universal by Kenney. The license files from both packs are next to them.
 
-- From [Impact Sounds](https://kenney.nl/assets/impact-sounds): `StepEarth_*` (footstep_grass), `StepStone_*` (footstep_concrete), `Plate_*` (impactPlate_light). Renamed, otherwise unchanged.
-- From [RPG Audio](https://kenney.nl/assets/rpg-audio): `StepPath_*` (footstep), `Cloth_*` (cloth), `Chain_*` (handleCoins). Renamed, otherwise unchanged.
+- From [Impact Sounds](https://kenney.nl/assets/impact-sounds): `StepEarth_*` (footstep_grass), `StepStone_*` (footstep_concrete), `Plate_*` (impactPlate_light), `HitArmor_*` (impactPlate_heavy), `HitFlesh_*` (impactPunch_heavy), `Block_*` (impactMetal_heavy), `Fall_*` (impactSoft_heavy). Renamed, otherwise unchanged.
+- From [RPG Audio](https://kenney.nl/assets/rpg-audio): `StepPath_*` (footstep), `Cloth_*` (cloth), `Chain_*` (handleCoins), `Slash_*` (knifeSlice). Renamed, otherwise unchanged.
 
 `Swing_1..3.wav` are generated for this project from filtered noise and contain no third-party audio.
 
