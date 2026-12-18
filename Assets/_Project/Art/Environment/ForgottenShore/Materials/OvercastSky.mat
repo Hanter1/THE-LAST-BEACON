@@ -31,7 +31,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _Contrast: 2.4
-    - _Exposure: 0.26
+    - _Exposure: 0.17
+    - _GlowAzimuth: 328
+    - _GlowSpread: 3
     - _ImageType: 0
     - _Layout: 0
     - _Mapping: 1
@@ -39,6 +41,8 @@ Material:
     - _Pivot: 0.78
     - _Rotation: 0
     m_Colors:
-    - _Tint: {r: 0.78, g: 0.8, b: 0.84, a: 1}
+    - _GlowColor: {r: 0.62, g: 0.32, b: 0.14, a: 1}
+    - _Tint: {r: 0.86, g: 0.8, b: 0.8, a: 1}
+    - _ZenithTint: {r: 0.5, g: 0.56, b: 0.72, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

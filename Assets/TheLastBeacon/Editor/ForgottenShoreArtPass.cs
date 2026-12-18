@@ -173,21 +173,7 @@ namespace TheLastBeacon.EditorTools
                 assigned++;
             }
 
-            ShoreAtmosphere atmosphere = UnityEngine.Object.FindAnyObjectByType<ShoreAtmosphere>();
-            if (atmosphere == null)
-            {
-                throw new InvalidOperationException("ShoreAtmosphere is missing from the shore scene.");
-            }
-
-            SerializedObject serialized = new SerializedObject(atmosphere);
-            serialized.FindProperty("_skybox").objectReferenceValue = sky;
-            serialized.FindProperty("_fogColor").colorValue = new Color(0.62f, 0.67f, 0.73f, 1f);
-            serialized.FindProperty("_fogDensity").floatValue = 0.003f;
-            serialized.FindProperty("_skyColor").colorValue = new Color(0.58f, 0.62f, 0.68f, 1f);
-            serialized.FindProperty("_equatorColor").colorValue = new Color(0.30f, 0.32f, 0.34f, 1f);
-            serialized.FindProperty("_groundColor").colorValue = new Color(0.07f, 0.07f, 0.06f, 1f);
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            atmosphere.Apply();
+            TuneAtmosphere(sky);
             TuneLights();
             TuneGrade();
             PolishLighthouse();
@@ -338,6 +324,39 @@ namespace TheLastBeacon.EditorTools
         }
 
         /// <summary>
+        /// Dusk without the full art pass: sky, fog, ambient, lights, grade, and
+        /// the lit lighthouse. Geometry and gameplay objects are not touched.
+        /// </summary>
+        public static void DressDusk()
+        {
+            TuneAtmosphere(SaveSky());
+            TuneLights();
+            TuneGrade();
+            PolishLighthouse();
+            DressBeam();
+            AssetDatabase.SaveAssets();
+        }
+
+        static void TuneAtmosphere(Material sky)
+        {
+            ShoreAtmosphere atmosphere = UnityEngine.Object.FindAnyObjectByType<ShoreAtmosphere>();
+            if (atmosphere == null)
+            {
+                throw new InvalidOperationException("ShoreAtmosphere is missing from the shore scene.");
+            }
+
+            SerializedObject serialized = new SerializedObject(atmosphere);
+            serialized.FindProperty("_skybox").objectReferenceValue = sky;
+            serialized.FindProperty("_fogColor").colorValue = new Color(0.34f, 0.36f, 0.42f, 1f);
+            serialized.FindProperty("_fogDensity").floatValue = 0.0042f;
+            serialized.FindProperty("_skyColor").colorValue = new Color(0.42f, 0.47f, 0.58f, 1f);
+            serialized.FindProperty("_equatorColor").colorValue = new Color(0.32f, 0.31f, 0.34f, 1f);
+            serialized.FindProperty("_groundColor").colorValue = new Color(0.06f, 0.06f, 0.06f, 1f);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            atmosphere.Apply();
+        }
+
+        /// <summary>
         /// Retunes the lights the blockout already created. It does not add any.
         /// The sun stays soft and low. The fill keeps shadows from going black.
         /// The bonfire is the warm pool on the plateau. The lantern is local.
@@ -347,17 +366,17 @@ namespace TheLastBeacon.EditorTools
             Light sun = RequireLight("DirectionalLight");
             sun.type = LightType.Directional;
             sun.useColorTemperature = true;
-            sun.colorTemperature = 5600f;
-            sun.color = new Color(1f, 0.98f, 0.96f);
-            sun.intensity = 1.05f;
+            sun.colorTemperature = 3300f;
+            sun.color = new Color(1f, 0.9f, 0.8f);
+            sun.intensity = 0.8f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.82f;
-            sun.transform.rotation = Quaternion.Euler(28f, 148f, 0f);
+            sun.shadowStrength = 0.75f;
+            sun.transform.rotation = Quaternion.Euler(11f, 148f, 0f);
 
             Light fill = RequireLight("EnvironmentLighting");
             fill.type = LightType.Directional;
-            fill.color = new Color(0.50f, 0.58f, 0.68f);
-            fill.intensity = 0.28f;
+            fill.color = new Color(0.42f, 0.5f, 0.68f);
+            fill.intensity = 0.46f;
             fill.shadows = LightShadows.None;
             fill.transform.rotation = Quaternion.Euler(14f, -32f, 0f);
 
@@ -381,8 +400,8 @@ namespace TheLastBeacon.EditorTools
 
             warm.type = LightType.Point;
             warm.color = new Color(1f, 0.48f, 0.18f);
-            warm.intensity = 7f;
-            warm.range = 12f;
+            warm.intensity = 9f;
+            warm.range = 13f;
             warm.shadows = LightShadows.None;
         }
 
@@ -473,7 +492,7 @@ namespace TheLastBeacon.EditorTools
             }
 
             ColorAdjustments color = Component<ColorAdjustments>(profile);
-            color.postExposure.Override(0.02f);
+            color.postExposure.Override(0.1f);
             color.contrast.Override(18f);
             color.colorFilter.Override(new Color(0.98f, 0.98f, 1f, 1f));
             color.hueShift.Override(0f);
@@ -498,12 +517,21 @@ namespace TheLastBeacon.EditorTools
 
         static T Component<T>(VolumeProfile profile) where T : VolumeComponent
         {
+            profile.components.RemoveAll(c => c == null);
             if (!profile.TryGet(out T component))
             {
                 component = profile.Add<T>(true);
             }
 
+            if (!AssetDatabase.Contains(component))
+            {
+                component.name = typeof(T).Name;
+                component.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                AssetDatabase.AddObjectToAsset(component, profile);
+            }
+
             component.active = true;
+            EditorUtility.SetDirty(component);
             return component;
         }
 
@@ -805,7 +833,7 @@ namespace TheLastBeacon.EditorTools
             material.shader = shader;
             material.name = "BeaconBeam";
             material.SetColor("_Color", new Color(1f, 0.82f, 0.55f, 1f));
-            material.SetFloat("_Intensity", 0.28f);
+            material.SetFloat("_Intensity", 0.36f);
             material.SetFloat("_EdgeSoftness", 1.6f);
             EditorUtility.SetDirty(material);
 
@@ -1673,10 +1701,14 @@ namespace TheLastBeacon.EditorTools
 
             material.shader = shader;
             material.SetTexture("_MainTex", LoadTexture(ArtRoot + "/Textures/Sky/snow_field_puresky_2k.hdr"));
-            material.SetFloat("_Exposure", 0.26f);
+            material.SetFloat("_Exposure", 0.17f);
             material.SetFloat("_Contrast", 2.4f);
             material.SetFloat("_Pivot", 0.78f);
-            material.SetColor("_Tint", new Color(0.78f, 0.80f, 0.84f, 1f));
+            material.SetColor("_Tint", new Color(0.86f, 0.80f, 0.80f, 1f));
+            material.SetColor("_ZenithTint", new Color(0.5f, 0.56f, 0.72f, 1f));
+            material.SetColor("_GlowColor", new Color(0.62f, 0.32f, 0.14f, 1f));
+            material.SetFloat("_GlowAzimuth", 328f);
+            material.SetFloat("_GlowSpread", 3f);
             EditorUtility.SetDirty(material);
             return material;
         }

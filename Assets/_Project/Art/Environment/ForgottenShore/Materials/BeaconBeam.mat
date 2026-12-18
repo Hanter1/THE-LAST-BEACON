@@ -26,7 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _EdgeSoftness: 1.6
-    - _Intensity: 0.28
+    - _Intensity: 0.36
     m_Colors:
     - _Color: {r: 1, g: 0.82, b: 0.55, a: 1}
   m_BuildTextureStacks: []
