@@ -841,6 +841,117 @@ namespace TheLastBeacon.EditorTools
             return positive / 2147483648f;
         }
 
+        /// <summary>
+        /// A-frame canvas tent. The front is open. Dimensions are full width, length, and ridge height.
+        /// </summary>
+        public static Mesh RidgeTent(string name, float length, float width, float height)
+        {
+            float hx = width * 0.5f;
+            float hz = length * 0.5f;
+            float door = hx * 0.46f;
+            float doorTop = height * (1f - (door / hx));
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var triangles = new System.Collections.Generic.List<int>();
+
+            AddQuad(vertices, uvs, triangles, new Vector3(-hx, 0f, -hz), new Vector3(hx, 0f, -hz), new Vector3(hx, 0f, hz), new Vector3(-hx, 0f, hz));
+            AddQuad(vertices, uvs, triangles, new Vector3(-hx, 0f, hz), new Vector3(-hx, 0f, -hz), new Vector3(0f, height, -hz), new Vector3(0f, height, hz));
+            AddQuad(vertices, uvs, triangles, new Vector3(hx, 0f, -hz), new Vector3(hx, 0f, hz), new Vector3(0f, height, hz), new Vector3(0f, height, -hz));
+            AddTri(vertices, uvs, triangles, new Vector3(-hx, 0f, -hz), new Vector3(0f, height, -hz), new Vector3(hx, 0f, -hz));
+            AddQuad(
+                vertices,
+                uvs,
+                triangles,
+                new Vector3(-hx, 0f, hz),
+                new Vector3(-door, 0f, hz),
+                new Vector3(-door, doorTop, hz),
+                new Vector3(0f, height, hz));
+            AddQuad(
+                vertices,
+                uvs,
+                triangles,
+                new Vector3(door, 0f, hz),
+                new Vector3(hx, 0f, hz),
+                new Vector3(0f, height, hz),
+                new Vector3(door, doorTop, hz));
+
+            return Finish(name, vertices.ToArray(), triangles.ToArray(), uvs.ToArray());
+        }
+
+        /// <summary>
+        /// Three crossed cards. The campfire shader scrolls them. No collider.
+        /// </summary>
+        public static Mesh FlameCross(string name)
+        {
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var triangles = new System.Collections.Generic.List<int>();
+            const float half = 0.28f;
+            const float height = 0.95f;
+            for (int i = 0; i < 3; i++)
+            {
+                Quaternion turn = Quaternion.Euler(0f, i * 60f, 0f);
+                Vector3 left = turn * new Vector3(-half, 0f, 0f);
+                Vector3 right = turn * new Vector3(half, 0f, 0f);
+                AddQuad(
+                    vertices,
+                    uvs,
+                    triangles,
+                    left,
+                    right,
+                    right + (Vector3.up * height),
+                    left + (Vector3.up * height));
+            }
+
+            return Finish(name, vertices.ToArray(), triangles.ToArray(), uvs.ToArray());
+        }
+
+        static void AddQuad(
+            System.Collections.Generic.List<Vector3> vertices,
+            System.Collections.Generic.List<Vector2> uvs,
+            System.Collections.Generic.List<int> triangles,
+            Vector3 a,
+            Vector3 b,
+            Vector3 c,
+            Vector3 d)
+        {
+            int index = vertices.Count;
+            vertices.Add(a);
+            vertices.Add(b);
+            vertices.Add(c);
+            vertices.Add(d);
+            uvs.Add(new Vector2(a.x + a.z, a.y + a.z) * 0.65f);
+            uvs.Add(new Vector2(b.x + b.z, b.y + b.z) * 0.65f);
+            uvs.Add(new Vector2(c.x + c.z, c.y + c.z) * 0.65f);
+            uvs.Add(new Vector2(d.x + d.z, d.y + d.z) * 0.65f);
+            triangles.Add(index);
+            triangles.Add(index + 1);
+            triangles.Add(index + 2);
+            triangles.Add(index);
+            triangles.Add(index + 2);
+            triangles.Add(index + 3);
+        }
+
+        static void AddTri(
+            System.Collections.Generic.List<Vector3> vertices,
+            System.Collections.Generic.List<Vector2> uvs,
+            System.Collections.Generic.List<int> triangles,
+            Vector3 a,
+            Vector3 b,
+            Vector3 c)
+        {
+            int index = vertices.Count;
+            vertices.Add(a);
+            vertices.Add(b);
+            vertices.Add(c);
+            uvs.Add(new Vector2(a.x + a.z, a.y) * 0.65f);
+            uvs.Add(new Vector2(b.x + b.z, b.y) * 0.65f);
+            uvs.Add(new Vector2(c.x + c.z, c.y) * 0.65f);
+            triangles.Add(index);
+            triangles.Add(index + 1);
+            triangles.Add(index + 2);
+        }
+
         static Mesh Finish(string name, Vector3[] vertices, int[] triangles, Vector2[] uvs)
         {
             var mesh = new Mesh();

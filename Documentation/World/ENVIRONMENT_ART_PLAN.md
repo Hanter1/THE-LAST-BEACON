@@ -51,7 +51,7 @@ Licenses were read from the publishers on 17 December 2026. Nothing was download
 
 | Need | Asset | Source | License | Why it fits |
 | --- | --- | --- | --- | --- |
-| Cold sky | [Kloofendal Overcast (Pure Sky)](https://polyhaven.com/a/kloofendal_overcast_puresky) | Poly Haven | [CC0](https://polyhaven.com/license) | Overcast sky without a tree line fighting the lighthouse. |
+| Cold sky | [Snow Field (Pure Sky)](https://polyhaven.com/a/snow_field_puresky) | Poly Haven | [CC0](https://polyhaven.com/license) | Layered cloud banks overhead. No ground in the HDR, so the sea horizon stays ours. |
 | Foggy alternative | [Kloofendal Misty Morning (Pure Sky)](https://polyhaven.com/a/kloofendal_misty_morning_puresky) | Poly Haven | CC0 | Closer to sea fog. Check that the horizon stays cold. |
 | Cliff and boulder colour | [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry) | Poly Haven | CC0 | Dry stone, about 1.8 m of texture. First material for the heightfield and the tower. |
 | Cracked stone | [Rock Boulder Cracked](https://polyhaven.com/a/rock_boulder_cracked) | Poly Haven | CC0 | Breaks up the tower and the ruin faces. |

@@ -85,13 +85,59 @@ Shader "TheLastBeacon/ShoreWater"
                 return sine * wave.x;
             }
 
+            float Hash21(float2 p)
+            {
+                p = frac(p * float2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return frac(p.x * p.y);
+            }
+
+            float ValueNoise(float2 p)
+            {
+                float2 cell = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                float a = Hash21(cell);
+                float b = Hash21(cell + float2(1, 0));
+                float c = Hash21(cell + float2(0, 1));
+                float d = Hash21(cell + float2(1, 1));
+                return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+            }
+
+            float Surf(float2 xz, float gap)
+            {
+                float2 drift = float2(_Time.y * 0.21, -_Time.y * 0.17);
+                float lace = ValueNoise(xz * 0.9 + drift) * 0.6 + ValueNoise(xz * 2.3 - drift * 1.7) * 0.4;
+                float band = 1.0 - saturate(gap / max(_FoamDistance, 0.2));
+
+                float edge = 1.0 - smoothstep(0.1, 0.4 + lace * 0.9, gap);
+                float surge = 0.5 + 0.5 * sin(gap * 2.6 - _Time.y * 1.3 + lace * 3.0);
+                surge = smoothstep(0.6, 0.92, surge) * band;
+                float wash = band * smoothstep(0.42, 0.7, lace);
+
+                return saturate(edge * lerp(0.55, 0.95, lace) + surge * smoothstep(0.35, 0.65, lace) * 0.8 + wash * 0.4);
+            }
+
+            float2 Chop(float2 xz)
+            {
+                float2 slopeA;
+                float2 slopeB;
+                float2 slopeC;
+                Wave(xz, float2(0.62, -0.78), float3(0.11, 0.52, 0.70), slopeA);
+                Wave(xz, float2(-0.88, -0.47), float3(0.08, 0.74, -0.48), slopeB);
+                Wave(xz, float2(0.18, 0.98), float3(0.09, 0.38, 0.26), slopeC);
+                return slopeA + slopeB + slopeC;
+            }
+
             float Waves(float2 xz, out float2 gradient)
             {
                 float2 gradA;
                 float2 gradB;
+                float2 gradC;
                 float height = Wave(xz, _WaveDirA.xy, _WaveA.xyz, gradA);
                 height += Wave(xz, _WaveDirB.xy, _WaveB.xyz, gradB);
-                gradient = gradA + gradB;
+                height += Wave(xz, float2(0.46, -0.89), float3(0.08, 0.33, 0.22), gradC);
+                gradient = gradA + gradB + gradC;
                 return height;
             }
 
@@ -112,6 +158,7 @@ Shader "TheLastBeacon/ShoreWater"
             {
                 float2 gradient;
                 Waves(input.positionWS.xz, gradient);
+                gradient = gradient * 0.35 + Chop(input.positionWS.xz);
                 float3 normalWS = normalize(float3(-gradient.x * 3.5, 1.0, -gradient.y * 3.5));
 
                 float2 screenUv = input.screenPos.xy / input.screenPos.w;
@@ -123,13 +170,11 @@ Shader "TheLastBeacon/ShoreWater"
                     float sceneEye = LinearEyeDepth(rawDepth, _ZBufferParams);
                     float gap = sceneEye - input.screenPos.w;
                     depthFade = saturate(gap / 6.0);
-                    float band = 1.0 - saturate(gap / max(_FoamDistance, 0.2));
-                    float ripple = 0.5 + 0.5 * sin(dot(input.positionWS.xz, float2(0.42, 0.23)) + _Time.y * 1.1);
-                    shore = smoothstep(0.2, 1.0, band) * lerp(0.45, 1.0, ripple);
+                    shore = Surf(input.positionWS.xz, gap);
                 }
 
-                float patch = 0.5 + 0.5 * sin(input.positionWS.x * 0.02 + _Time.y * 0.05);
-                patch *= 0.5 + 0.5 * sin(input.positionWS.z * 0.017 - _Time.y * 0.04);
+                float patch = 0.5 + 0.5 * sin(dot(input.positionWS.xz, float2(0.023, 0.031)) + _Time.y * 0.04);
+                patch *= 0.5 + 0.5 * sin(dot(input.positionWS.xz, float2(-0.019, 0.014)) - _Time.y * 0.03);
                 float3 albedo = lerp(_ShallowColor.rgb, _DeepColor.rgb, saturate(depthFade * 0.85 + 0.15));
                 albedo = lerp(albedo, _ShallowColor.rgb, patch * 0.08);
 
@@ -146,7 +191,8 @@ Shader "TheLastBeacon/ShoreWater"
 
                 float fresnel = pow(1.0 - saturate(dot(normalWS, view)), 4.0);
                 color = lerp(color, _ReflectColor.rgb, fresnel * 0.12);
-                color = lerp(color, _FoamColor.rgb, shore * 0.5);
+                float3 foam = _FoamColor.rgb * (sun.color * lerp(0.55, 1.0, sun.shadowAttenuation) * 0.6 + SampleSH(float3(0, 1, 0)));
+                color = lerp(color, foam, shore * 0.85);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0);
             }

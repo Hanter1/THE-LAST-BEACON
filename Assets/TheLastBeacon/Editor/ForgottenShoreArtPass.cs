@@ -85,7 +85,7 @@ namespace TheLastBeacon.EditorTools
             PrepareTexture(ArtRoot + "/Textures/DryRiverPebbles/dry_river_pebbles_diff_2k.jpg", false, true);
             PrepareTexture(ArtRoot + "/Textures/DryRiverPebbles/dry_river_pebbles_nor_gl_2k.jpg", true, false);
             PrepareTexture(ArtRoot + "/Textures/DryRiverPebbles/dry_river_pebbles_rough_2k.jpg", false, false);
-            PrepareTexture(ArtRoot + "/Textures/Sky/kloofendal_overcast_puresky_2k.hdr", false, false);
+            PrepareTexture(ArtRoot + "/Textures/Sky/snow_field_puresky_2k.hdr", false, false);
             PrepareTexture(LibraryRoot + "/Cliffs/DarkRock/dark_rock_diff_2k.jpg", false, true);
             PrepareTexture(LibraryRoot + "/Cliffs/DarkRock/dark_rock_nor_gl_2k.jpg", true, false);
             PrepareTexture(LibraryRoot + "/Cliffs/DarkRock/dark_rock_rough_2k.jpg", false, false);
@@ -119,6 +119,7 @@ namespace TheLastBeacon.EditorTools
             ground.SetColor("_CliffColor", new Color(0.82f, 0.80f, 0.78f, 1f));
             ground.SetFloat("_CliffTileMetres", 3.2f);
             ground.SetFloat("_CliffStrength", 1f);
+            GroundVariation(ground);
             Material ruins = SaveStone(
                 "RuinedBlocks",
                 "dry_riverbed_rock",
@@ -199,6 +200,8 @@ namespace TheLastBeacon.EditorTools
             HideCoarseSkin();
             DressLighthouse(cracked);
             int horizon = DressHorizon();
+            ForgottenShoreCamp.Dress();
+            ForgottenShoreRocks.Dress();
 
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
@@ -631,7 +634,7 @@ namespace TheLastBeacon.EditorTools
             material.shader = shader;
             material.SetColor("_DeepColor", new Color(0.020f, 0.040f, 0.050f, 1f));
             material.SetColor("_ShallowColor", new Color(0.055f, 0.078f, 0.086f, 1f));
-            material.SetColor("_FoamColor", new Color(0.40f, 0.44f, 0.46f, 1f));
+            material.SetColor("_FoamColor", new Color(0.62f, 0.66f, 0.68f, 1f));
             material.SetColor("_ReflectColor", new Color(0.46f, 0.52f, 0.58f, 1f));
             material.SetVector("_WaveA", new Vector4(0.32f, 0.20f, 0.45f, 0f));
             material.SetVector("_WaveB", new Vector4(0.16f, 0.46f, 0.32f, 0f));
@@ -639,7 +642,7 @@ namespace TheLastBeacon.EditorTools
             material.SetVector("_WaveDirB", new Vector4(-0.22f, 0.88f, 0f, 0f));
             material.SetFloat("_Smoothness", 0.62f);
             material.SetFloat("_Specular", 0.35f);
-            material.SetFloat("_FoamDistance", 1.8f);
+            material.SetFloat("_FoamDistance", 4.5f);
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -731,7 +734,7 @@ namespace TheLastBeacon.EditorTools
 
             string folder = ArtRoot + "/Shells";
             EnsureFolder(folder);
-            PlaceLighthousePart(lighthouse.transform, "BeaconMasonry", ForgottenShoreMeshes.BeaconMasonry("BeaconMasonry"), stone, folder);
+            PlaceLighthousePart(lighthouse.transform, "BeaconMasonry", ForgottenShoreMeshes.BeaconMasonry("BeaconMasonry"), TowerStone(), folder);
             PlaceLighthousePart(lighthouse.transform, "BeaconGlass", ForgottenShoreMeshes.BeaconGlass("BeaconGlass"), glass, folder);
             HideRenderer("Shaft");
             HideRenderer("Gallery");
@@ -747,7 +750,231 @@ namespace TheLastBeacon.EditorTools
             }
         }
 
-        static int DressHorizon()
+        public static void DressSky()
+        {
+            PrepareTexture(ArtRoot + "/Textures/Sky/snow_field_puresky_2k.hdr", false, false);
+            SaveSky();
+            AssetDatabase.SaveAssets();
+        }
+
+        public static void DressGround()
+        {
+            Material ground = AssetDatabase.LoadAssetAtPath<Material>(ArtRoot + "/Materials/CliffVisual.mat");
+            if (ground == null)
+            {
+                throw new InvalidOperationException("CliffVisual material is missing.");
+            }
+
+            GroundVariation(ground);
+            EditorUtility.SetDirty(ground);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Two opposed light cones in the lantern room, turned by BeaconSweep in play.
+        /// No collider and no Light: it only adds glow, so nothing in combat reads it.
+        /// </summary>
+        public static void DressBeam()
+        {
+            GameObject lighthouse = GameObject.Find("Lighthouse");
+            if (lighthouse == null)
+            {
+                throw new InvalidOperationException("Lighthouse is missing.");
+            }
+
+            Transform lamp = lighthouse.transform.Find("Lantern/LanternLight");
+            if (lamp == null)
+            {
+                throw new InvalidOperationException("LanternLight is missing.");
+            }
+
+            Shader shader = Shader.Find("TheLastBeacon/BeaconBeam");
+            if (shader == null)
+            {
+                throw new InvalidOperationException("Shader TheLastBeacon/BeaconBeam was not found.");
+            }
+
+            string path = ArtRoot + "/Materials/BeaconBeam.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
+            material.name = "BeaconBeam";
+            material.SetColor("_Color", new Color(1f, 0.82f, 0.55f, 1f));
+            material.SetFloat("_Intensity", 0.28f);
+            material.SetFloat("_EdgeSoftness", 1.6f);
+            EditorUtility.SetDirty(material);
+
+            string folder = ArtRoot + "/Shells";
+            EnsureFolder(folder);
+            Mesh cone = SaveMesh(folder + "/BeaconBeam.asset", BeamCone(55f, 0.45f, 6f, 28));
+
+            Transform pivot = lighthouse.transform.Find("BeamPivot");
+            if (pivot == null)
+            {
+                pivot = new GameObject("BeamPivot").transform;
+                pivot.SetParent(lighthouse.transform, false);
+            }
+
+            pivot.position = lamp.position;
+            pivot.rotation = Quaternion.identity;
+            if (pivot.GetComponent<BeaconSweep>() == null)
+            {
+                pivot.gameObject.AddComponent<BeaconSweep>();
+            }
+
+            for (int side = 0; side < 2; side++)
+            {
+                string name = "Beam_" + side;
+                Transform beam = pivot.Find(name);
+                if (beam == null)
+                {
+                    beam = new GameObject(name).transform;
+                    beam.SetParent(pivot, false);
+                }
+
+                beam.localPosition = Vector3.zero;
+                beam.localRotation = Quaternion.Euler(3f, side * 180f, 0f);
+                MeshFilter filter = beam.GetComponent<MeshFilter>();
+                if (filter == null)
+                {
+                    filter = beam.gameObject.AddComponent<MeshFilter>();
+                }
+
+                filter.sharedMesh = cone;
+                MeshRenderer renderer = beam.GetComponent<MeshRenderer>();
+                if (renderer == null)
+                {
+                    renderer = beam.gameObject.AddComponent<MeshRenderer>();
+                }
+
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            }
+
+            AssetDatabase.SaveAssets();
+        }
+
+        static Mesh BeamCone(float length, float startRadius, float endRadius, int sides)
+        {
+            const int rings = 8;
+            var vertices = new Vector3[(rings + 1) * (sides + 1)];
+            var normals = new Vector3[vertices.Length];
+            var uvs = new Vector2[vertices.Length];
+            float slope = (endRadius - startRadius) / length;
+            for (int r = 0; r <= rings; r++)
+            {
+                float t = r / (float)rings;
+                float radius = Mathf.Lerp(startRadius, endRadius, t);
+                for (int s = 0; s <= sides; s++)
+                {
+                    float angle = s / (float)sides * Mathf.PI * 2f;
+                    Vector3 round = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                    int index = (r * (sides + 1)) + s;
+                    vertices[index] = (round * radius) + new Vector3(0f, 0f, t * length);
+                    normals[index] = new Vector3(round.x, round.y, -slope).normalized;
+                    uvs[index] = new Vector2(s / (float)sides, t);
+                }
+            }
+
+            var triangles = new int[rings * sides * 6];
+            int k = 0;
+            for (int r = 0; r < rings; r++)
+            {
+                for (int s = 0; s < sides; s++)
+                {
+                    int a = (r * (sides + 1)) + s;
+                    int b = a + sides + 1;
+                    triangles[k++] = a;
+                    triangles[k++] = b;
+                    triangles[k++] = a + 1;
+                    triangles[k++] = a + 1;
+                    triangles[k++] = b;
+                    triangles[k++] = b + 1;
+                }
+            }
+
+            var mesh = new Mesh { name = "BeaconBeam" };
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.uv = uvs;
+            mesh.triangles = triangles;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static void GroundVariation(Material ground)
+        {
+            ground.SetFloat("_GroundVariation", 1f);
+            ground.SetColor("_HighTint", new Color(1.08f, 0.98f, 0.86f, 1f));
+            ground.SetColor("_LowTint", new Color(0.86f, 0.86f, 0.88f, 1f));
+            ground.SetColor("_MossTint", new Color(0.62f, 0.70f, 0.46f, 1f));
+            ground.SetColor("_WetTint", new Color(0.42f, 0.42f, 0.44f, 1f));
+        }
+
+        public static void DressTower()
+        {
+            GameObject lighthouse = GameObject.Find("Lighthouse");
+            if (lighthouse == null)
+            {
+                throw new InvalidOperationException("Lighthouse is missing.");
+            }
+
+            Transform masonry = lighthouse.transform.Find("BeaconMasonry");
+            if (masonry == null)
+            {
+                throw new InvalidOperationException("Beacon masonry is missing.");
+            }
+
+            MeshRenderer renderer = masonry.GetComponent<MeshRenderer>();
+            if (renderer == null)
+            {
+                throw new InvalidOperationException("Beacon masonry has no renderer.");
+            }
+
+            renderer.sharedMaterial = TowerStone();
+            EditorUtility.SetDirty(renderer);
+        }
+
+        static Material TowerStone()
+        {
+            Shader shader = Shader.Find("TheLastBeacon/TowerStone");
+            if (shader == null)
+            {
+                throw new InvalidOperationException("Shader TheLastBeacon/TowerStone was not found.");
+            }
+
+            string path = ArtRoot + "/Materials/TowerStone.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = "TowerStone" };
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            string rock = LibraryRoot + "/Cliffs/DarkRock/dark_rock_";
+            material.shader = shader;
+            material.SetTexture("_BaseMap", LoadTexture(rock + "diff_2k.jpg"));
+            material.SetTexture("_BumpMap", LoadTexture(rock + "nor_gl_2k.jpg"));
+            material.SetTexture("_RoughMap", LoadTexture(rock + "rough_2k.jpg"));
+            material.SetTexture("_OcclusionMap", LoadTexture(rock + "ao_2k.jpg"));
+            material.SetColor("_BaseColor", new Color(1.05f, 1.0f, 0.94f, 1f));
+            material.SetColor("_Grime", new Color(0.42f, 0.38f, 0.34f, 1f));
+            material.SetFloat("_TileMetres", 2.6f);
+            material.SetFloat("_NormalScale", 1.15f);
+            material.SetFloat("_GrimeHeight", 9f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        public static int DressHorizon()
         {
             GameObject shore = GameObject.Find("ForgottenShore");
             if (shore == null)
@@ -755,12 +982,8 @@ namespace TheLastBeacon.EditorTools
                 throw new InvalidOperationException("ForgottenShore root is missing.");
             }
 
-            string folder = ArtRoot + "/Wilds";
-            EnsureFolder(folder);
-            Material peak = SaveLit("DistantPeak", new Color(0.16f, 0.18f, 0.20f, 1f), 0.05f, false);
-            Material scrub = SaveLit("CoastalScrub", new Color(0.20f, 0.26f, 0.15f, 1f), 0.12f, true);
+            EnsureFolder(ArtRoot + "/Wilds/Distant");
             Transform horizon = ClearGroup(shore.transform, "Horizon");
-            Transform plants = ClearGroup(shore.transform, "Scrub");
             Vector3[] peaks =
             {
                 new Vector3(-72f, -8f, 16f),
@@ -773,91 +996,141 @@ namespace TheLastBeacon.EditorTools
             int count = 0;
             for (int i = 0; i < peaks.Length; i++)
             {
-                Mesh mesh = SaveMesh(folder + "/Peak_" + i + ".asset", ForgottenShoreMeshes.Peak("Peak_" + i, 40 + (i * 9), peakHeight[i], peakRadius[i]));
-                PlaceVisual(horizon, "Peak_" + i, mesh, peak, peaks[i], Quaternion.Euler(0f, 25f * i, 0f), Vector3.one, false);
-                count++;
-            }
-
-            Mesh grass = SaveMesh(folder + "/Scrub.asset", ForgottenShoreMeshes.Scrub("Scrub"));
-            Mesh pine = SaveMesh(folder + "/ShorePine.asset", ForgottenShoreMeshes.ShorePine("ShorePine"));
-            Vector2[] tufts =
-            {
-                new Vector2(-16f, 2f), new Vector2(-20f, 8f), new Vector2(-12f, -8f),
-                new Vector2(14f, -6f), new Vector2(18f, 2f), new Vector2(-8f, -14f),
-                new Vector2(8f, -16f), new Vector2(22f, -8f), new Vector2(-22f, -2f),
-                new Vector2(24f, 8f), new Vector2(-18f, 14f), new Vector2(16f, 14f)
-            };
-            for (int i = 0; i < tufts.Length; i++)
-            {
-                if (!WildClear(tufts[i].x, tufts[i].y, 6f))
-                {
-                    continue;
-                }
-
-                float scale = 0.55f + (HashStep(i) * 0.45f);
-                PlaceVisual(
-                    plants,
-                    "Tuft_" + i,
-                    grass,
-                    scrub,
-                    ForgottenShoreLayout.Surface(tufts[i].x, tufts[i].y, -0.02f),
-                    Quaternion.Euler(0f, HashStep(i + 3) * 360f, 0f),
-                    new Vector3(scale, scale * 0.85f, scale),
-                    true);
-                count++;
-            }
-
-            Vector2[] bushes =
-            {
-                new Vector2(-18f, 12f), new Vector2(20f, 10f), new Vector2(-14f, 22f),
-                new Vector2(10f, -18f), new Vector2(-24f, 4f), new Vector2(26f, -4f)
-            };
-            for (int i = 0; i < bushes.Length; i++)
-            {
-                if (!WildClear(bushes[i].x, bushes[i].y, 4f))
-                {
-                    continue;
-                }
-
-                float scale = 1.1f + (HashStep(i + 8) * 0.6f);
-                PlaceVisual(
-                    plants,
-                    "Bush_" + i,
-                    grass,
-                    scrub,
-                    ForgottenShoreLayout.Surface(bushes[i].x, bushes[i].y, -0.04f),
-                    Quaternion.Euler(0f, HashStep(i + 11) * 360f, 0f),
-                    new Vector3(scale, scale * 0.55f, scale),
-                    true);
-                count++;
-            }
-
-            Vector2[] trees =
-            {
-                new Vector2(-18f, -2f), new Vector2(18f, -10f), new Vector2(-12f, 12f),
-                new Vector2(24f, -14f), new Vector2(-22f, 16f)
-            };
-            for (int i = 0; i < trees.Length; i++)
-            {
-                if (!WildClear(trees[i].x, trees[i].y, 10f))
-                {
-                    continue;
-                }
-
-                float scale = 1.15f + (HashStep(i + 15) * 0.7f);
-                PlaceVisual(
-                    plants,
-                    "Pine_" + i,
-                    pine,
-                    scrub,
-                    ForgottenShoreLayout.Surface(trees[i].x, trees[i].y, -0.05f),
-                    Quaternion.Euler(0f, HashStep(i + 19) * 360f, 0f),
-                    new Vector3(scale, scale, scale),
-                    true);
-                count++;
+                float radius = peakRadius[i];
+                float height = peakHeight[i];
+                count += PlaceHorizonRock(horizon, "Headland_" + i, "namaqualand_boulder_02", peaks[i], 20f * i, radius * 1.35f, height);
+                count += PlaceHorizonRock(horizon, "Crag_" + i + "A", "boulder_01", peaks[i] + new Vector3(radius * 0.42f, 0f, radius * 0.18f), 40f + (25f * i), radius * 0.72f, height * 0.78f);
+                count += PlaceHorizonRock(horizon, "Crag_" + i + "B", "boulder_01", peaks[i] + new Vector3(-radius * 0.38f, 0f, radius * 0.22f), 110f + (15f * i), radius * 0.62f, height * 0.7f);
+                count += PlaceHorizonRock(horizon, "Spur_" + i, "rock_09", peaks[i] + new Vector3(radius * 0.12f, 0f, -radius * 0.36f), 200f + (20f * i), radius * 0.48f, height * 0.55f);
             }
 
             return count;
+        }
+
+        static int PlaceHorizonRock(Transform parent, string name, string asset, Vector3 anchor, float yaw, float width, float height)
+        {
+            string path = ArtRoot + "/Rocks/Scanned/" + asset + "/" + asset + "_1k.gltf";
+            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (source == null)
+            {
+                throw new InvalidOperationException("Horizon rock is missing: " + path);
+            }
+
+            GameObject copy = (GameObject)PrefabUtility.InstantiatePrefab(source, parent);
+            copy.name = name;
+            copy.transform.position = anchor;
+            copy.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            copy.transform.localScale = Vector3.one;
+            Collider[] colliders = copy.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                UnityEngine.Object.DestroyImmediate(colliders[i]);
+            }
+
+            Renderer[] renderers = copy.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Vector3 size = renderers[i].bounds.size;
+                float wide = Mathf.Max(size.x, size.z);
+                if (wide > 0.2f && size.y < wide * 0.08f)
+                {
+                    renderers[i].enabled = false;
+                }
+
+                renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderers[i].receiveShadows = false;
+            }
+
+            if (!TryRendererBounds(copy, out Bounds bounds))
+            {
+                UnityEngine.Object.DestroyImmediate(copy);
+                return 0;
+            }
+
+            float span = Mathf.Max(bounds.size.x, bounds.size.z);
+            float uniform = width / Mathf.Max(0.001f, span);
+            float vertical = Mathf.Clamp(height / Mathf.Max(0.001f, bounds.size.y * uniform), 0.85f, 2.2f);
+            copy.transform.localScale = new Vector3(uniform, uniform * vertical, uniform);
+            if (!TryRendererBounds(copy, out bounds))
+            {
+                UnityEngine.Object.DestroyImmediate(copy);
+                return 0;
+            }
+
+            copy.transform.position += new Vector3(anchor.x - bounds.center.x, anchor.y - bounds.min.y, anchor.z - bounds.center.z);
+            TintDistant(copy, asset);
+            return 1;
+        }
+
+        static void TintDistant(GameObject copy, string asset)
+        {
+            Renderer[] renderers = copy.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material[] slots = renderers[i].sharedMaterials;
+                for (int slot = 0; slot < slots.Length; slot++)
+                {
+                    if (slots[slot] == null)
+                    {
+                        continue;
+                    }
+
+                    slots[slot] = DistantMaterial(asset, slot, slots[slot]);
+                }
+
+                renderers[i].sharedMaterials = slots;
+            }
+        }
+
+        static Material DistantMaterial(string asset, int slot, Material source)
+        {
+            string path = ArtRoot + "/Wilds/Distant/" + asset + "_" + slot + ".mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(source) { name = asset + "_" + slot };
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.CopyPropertiesFromMaterial(source);
+            if (material.HasProperty("_BaseColor"))
+            {
+                material.SetColor("_BaseColor", new Color(0.34f, 0.38f, 0.42f, 1f));
+            }
+
+            if (material.HasProperty("_Smoothness"))
+            {
+                material.SetFloat("_Smoothness", 0.06f);
+            }
+
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static bool TryRendererBounds(GameObject copy, out Bounds bounds)
+        {
+            Renderer[] renderers = copy.GetComponentsInChildren<Renderer>();
+            bounds = new Bounds();
+            bool any = false;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (!renderers[i].enabled)
+                {
+                    continue;
+                }
+
+                if (!any)
+                {
+                    bounds = renderers[i].bounds;
+                    any = true;
+                }
+                else
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            return any;
         }
 
         static bool WildClear(float x, float z, float minHeight)
@@ -1383,10 +1656,10 @@ namespace TheLastBeacon.EditorTools
 
         static Material SaveSky()
         {
-            Shader shader = Shader.Find("Skybox/Panoramic");
+            Shader shader = Shader.Find("TheLastBeacon/LayeredSky");
             if (shader == null)
             {
-                throw new InvalidOperationException("Shader Skybox/Panoramic was not found.");
+                throw new InvalidOperationException("Shader TheLastBeacon/LayeredSky was not found.");
             }
 
             string path = ArtRoot + "/Materials/OvercastSky.mat";
@@ -1399,9 +1672,10 @@ namespace TheLastBeacon.EditorTools
             }
 
             material.shader = shader;
-            material.SetTexture("_MainTex", LoadTexture(ArtRoot + "/Textures/Sky/kloofendal_overcast_puresky_2k.hdr"));
-            material.SetFloat("_Mapping", 1f);
-            material.SetFloat("_Exposure", 0.44f);
+            material.SetTexture("_MainTex", LoadTexture(ArtRoot + "/Textures/Sky/snow_field_puresky_2k.hdr"));
+            material.SetFloat("_Exposure", 0.26f);
+            material.SetFloat("_Contrast", 2.4f);
+            material.SetFloat("_Pivot", 0.78f);
             material.SetColor("_Tint", new Color(0.78f, 0.80f, 0.84f, 1f));
             EditorUtility.SetDirty(material);
             return material;
