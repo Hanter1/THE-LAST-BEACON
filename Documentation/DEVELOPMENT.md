@@ -32,7 +32,7 @@ The pipeline asset is `Assets/Settings/URP/UniversalRenderPipelineAsset.asset`. 
 
 The desktop defaults set on the pipeline asset are HDR on, 4x MSAA, main light shadows at 2048, two cascades, 40 m shadow distance, soft shadows, and per-pixel additional lights. The YAML was seeded from a project saved by 6000.3.28 and then edited, because this environment has no Editor to create the assets. The first open on 6000.3.30f1 may migrate those assets. Confirm the Game view is not pink and that the pipeline inspector still shows the values above.
 
-The only scene is `Assets/Scenes/Prototype_Arena.unity`. `EditorBuildSettings` lists that path with its checkbox on.
+`EditorBuildSettings` enables only `Assets/Scenes/Prototype_Arena.unity`. Pressing Play from the build list still builds the flat arena. The shore blockout is `Assets/_Project/Scenes/Levels/ForgottenShore_Blockout.unity`. Open that scene directly. It is not in the build list.
 
 ## Where code goes
 

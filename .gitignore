@@ -35,6 +35,12 @@
 .DS_Store
 Thumbs.db
 
+# Generated IDE solutions. Open the folder in Unity or Rider; do not commit these.
+*.slnx
+
+# Package Manager local UI state
+ProjectSettings/Packages/
+
 # Builds and crash dumps
 *.apk
 *.aab
