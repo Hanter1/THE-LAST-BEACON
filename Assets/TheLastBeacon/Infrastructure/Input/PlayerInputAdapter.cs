@@ -8,7 +8,7 @@ namespace TheLastBeacon.Infrastructure.Input
     /// <summary>
     /// Reads <c>PlayerInputActions</c> from Resources. Bindings live in that asset:
     /// WASD, mouse delta, Space, both Shift keys, left mouse, right mouse, both Alt
-    /// keys, Q, E, and the middle mouse button. This type is constructed only from <c>GameComposer</c>.
+    /// keys, Q, E, the middle mouse button, Escape, Enter. This type is constructed only from <c>GameComposer</c>.
     /// </summary>
     public sealed class PlayerInputAdapter : IPlayerInput, IDisposable
     {
@@ -27,6 +27,8 @@ namespace TheLastBeacon.Infrastructure.Input
         readonly InputAction _block;
         readonly InputAction _lockOn;
         readonly InputAction _interact;
+        readonly InputAction _pause;
+        readonly InputAction _confirm;
         bool _disposed;
 
         public PlayerInputAdapter()
@@ -50,57 +52,76 @@ namespace TheLastBeacon.Infrastructure.Input
             _block = _map.FindAction("Block", true);
             _lockOn = _map.FindAction("LockOn", true);
             _interact = _map.FindAction("Interact", true);
+            _pause = _map.FindAction("Pause", true);
+            _confirm = _map.FindAction("Confirm", true);
             _map.Enable();
         }
 
+        public bool Suspended { get; set; }
+
         public InputVector2 Move
         {
-            get { return ReadAxes(_move); }
+            get { return Suspended ? new InputVector2(0f, 0f) : ReadAxes(_move); }
         }
 
         public InputVector2 Look
         {
-            get { return ReadAxes(_look); }
+            get { return Suspended ? new InputVector2(0f, 0f) : ReadAxes(_look); }
         }
 
         public bool JumpPressed
         {
-            get { return WasPressed(_jump); }
+            get { return !Suspended && WasPressed(_jump); }
         }
 
         public bool SprintHeld
         {
-            get { return IsHeld(_sprint); }
+            get { return !Suspended && IsHeld(_sprint); }
         }
 
         public bool LightAttackPressed
         {
-            get { return WasPressed(_lightAttack); }
+            get { return !Suspended && WasPressed(_lightAttack); }
         }
 
         public bool HeavyAttackPressed
         {
-            get { return WasPressed(_heavyAttack); }
+            get { return !Suspended && WasPressed(_heavyAttack); }
         }
 
         public bool DodgePressed
         {
-            get { return WasPressed(_dodge); }
+            get { return !Suspended && WasPressed(_dodge); }
         }
 
         public bool BlockHeld
         {
-            get { return IsHeld(_block); }
+            get { return !Suspended && IsHeld(_block); }
         }
 
         public bool LockOnPressed
         {
-            get { return WasPressed(_lockOn); }
+            get { return !Suspended && WasPressed(_lockOn); }
         }
 
         public bool InteractPressed
         {
-            get { return WasPressed(_interact); }
+            get { return !Suspended && WasPressed(_interact); }
+        }
+
+        public bool PausePressed
+        {
+            get { return WasPressed(_pause); }
+        }
+
+        public bool ConfirmPressed
+        {
+            get { return WasPressed(_confirm); }
+        }
+
+        public InputVector2 Navigate
+        {
+            get { return ReadAxes(_move); }
         }
 
         public void Dispose()
