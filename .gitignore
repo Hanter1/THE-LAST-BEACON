@@ -12,6 +12,7 @@
 # IDE
 .vs/
 .idea/
+.cursor/
 .gradle/
 *.csproj
 *.unityproj
