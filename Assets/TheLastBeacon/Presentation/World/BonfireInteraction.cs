@@ -22,6 +22,8 @@ namespace TheLastBeacon.Presentation.World
         BonfirePromptView _prompt;
         BonfireMarker _marker;
         Light _light;
+        BonfireKindle _kindle;
+        EncounterScreens _titles;
         float _baseIntensity;
         float _pulse;
         float _restRemaining;
@@ -78,7 +80,13 @@ namespace TheLastBeacon.Presentation.World
                 }
             }
 
+            _kindle = BonfireKindle.Create(bonfire != null ? bonfire : transform);
             _ready = true;
+        }
+
+        public void BindTitles(EncounterScreens titles)
+        {
+            _titles = titles;
         }
 
         void Update()
@@ -120,7 +128,13 @@ namespace TheLastBeacon.Presentation.World
             }
 
             _player.RestAtBonfire(_marker.Id);
+            if (!HasRested && _titles != null)
+            {
+                _titles.Announce("FLAME KINDLED", EncounterScreens.KindleColor, 0.5f);
+            }
+
             HasRested = true;
+            _kindle.Play();
             _restRemaining = RestMessageSeconds;
             _pulse = 1f;
             _prompt.SetMessage("Rested");

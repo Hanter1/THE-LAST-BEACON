@@ -47,7 +47,7 @@ Island ambience under `Assets/_Project/Audio/ForgottenShore/`. All three sources
 - `FireLoop.wav`: [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) by PagDev. Mono, cut to 24 seconds with a crossfaded loop point.
 - `Gust_1.ogg`, `Gust_2.ogg`: [Wind](https://opengameart.org/content/wind) by IgnasD. Unchanged.
 
-`WindBed.wav` and `SurfBed.wav` are generated for this project from filtered noise and contain no third-party audio.
+`WindBed.wav` and `SurfBed.wav` are generated for this project from filtered noise and contain no third-party audio. So is `Assets/TheLastBeacon/Audio/World/Resources/WorldAudio/BonfireKindle.wav`.
 
 ## Cinzel font
 
