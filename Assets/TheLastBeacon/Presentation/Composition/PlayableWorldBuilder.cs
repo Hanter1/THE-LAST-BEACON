@@ -318,7 +318,8 @@ namespace TheLastBeacon.Presentation.Composition
             EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             BossHealthBar.Create(root.transform, enemyCombat, enemyBrain, "Fallen Guard");
             LockOnMarker.Create(root.transform, lockOn);
-            GameMenus.Create(root.transform, session.PlayerInput, playerCombat, rig, showTitle);
+            GameMenus menus = GameMenus.Create(root.transform, session.PlayerInput, playerCombat, rig, showTitle);
+            ControlHints.Create(root.transform, session.PlayerInput, enemyBrain, menus);
             if (authoredLevel)
             {
                 FallZone zone = FallZone.FindActive();
