@@ -1,8 +1,10 @@
 # Git-аудит до консолидации
 
-Дата: 2026-12-18. Remote: `https://github.com/Hanter1/THE-LAST-BEACON.git`.
+Дата снимка: 2026-12-18. Remote: `https://github.com/Hanter1/THE-LAST-BEACON.git`.
 
-Слияние не выполнялось. В рабочем дереве есть незакоммиченные изменения, а одна ветка — параллельная история. Оба пункта в задании требуют остановки до объединения.
+Это снимок до слияния. Итог записан в `Documentation/Development/REPOSITORY_CLEANUP_REPORT.md`: `main` и `feature/fallen-guard` указывают на `4ec3bd5` и запушены без force. Параллельная ветка `prototype-archive` не сливалась и не удалялась.
+
+Ниже текст на момент остановки, до коммита `4ec3bd5`.
 
 ## Состояние на момент аудита
 
