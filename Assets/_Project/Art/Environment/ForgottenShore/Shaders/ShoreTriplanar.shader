@@ -13,6 +13,7 @@ Shader "TheLastBeacon/ShoreTriplanar"
         _EdgeWidth ("Edge Blend", Range(0, 0.5)) = 0
         _EdgeTileMetres ("Edge Tile Metres", Float) = 4.6
         _EdgeTint ("Edge Tint", Color) = (0.7, 0.72, 0.74, 1)
+        _PathBlend ("Path Blend", Range(0, 1)) = 0
     }
 
     SubShader
@@ -59,6 +60,7 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 float _DetailStrength;
                 float _EdgeWidth;
                 float _EdgeTileMetres;
+                float _PathBlend;
             CBUFFER_END
 
             struct Attributes
@@ -66,6 +68,7 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                float4 color : COLOR;
             };
 
             struct Varyings
@@ -75,6 +78,7 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 float3 normalWS : TEXCOORD1;
                 float fogFactor : TEXCOORD2;
                 float2 uv : TEXCOORD3;
+                float path : TEXCOORD4;
             };
 
             float3 BlendWeights(float3 normalWS)
@@ -114,6 +118,7 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.fogFactor = ComputeFogFactor(position.positionCS.z);
                 output.uv = input.uv;
+                output.path = saturate(1.0 - input.color.r);
                 return output;
             }
 
@@ -126,6 +131,7 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 float patch = sin(input.positionWS.x * 0.041) * sin(input.positionWS.z * 0.033);
                 patch = patch * 0.5 + 0.5;
                 albedo *= lerp(0.86, 1.08, patch);
+                albedo = lerp(albedo, albedo * float3(0.88, 0.84, 0.78), saturate(input.path) * _PathBlend);
                 if (_DetailStrength > 0.001)
                 {
                     float3 detail = SampleTriplanar(TEXTURE2D_ARGS(_DetailMap, sampler_DetailMap), input.positionWS, weights, max(_TileMetres * 1.65, 0.05)).rgb * _BaseColor.rgb;

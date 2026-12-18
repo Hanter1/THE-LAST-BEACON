@@ -44,10 +44,11 @@ Material:
     - _DetailStrength: 0
     - _EdgeTileMetres: 4.6
     - _EdgeWidth: 0
-    - _NormalScale: 1.45
+    - _NormalScale: 1.6
+    - _PathBlend: 0
     - _TileMetres: 3.4
     m_Colors:
-    - _BaseColor: {r: 0.48, g: 0.42, b: 0.37, a: 1}
+    - _BaseColor: {r: 0.32, g: 0.28, b: 0.25, a: 1}
     - _EdgeTint: {r: 0.7, g: 0.72, b: 0.74, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
