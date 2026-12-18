@@ -2,7 +2,7 @@
 
 Дата снимка: 2026-12-18. Remote: `https://github.com/Hanter1/THE-LAST-BEACON.git`.
 
-Это снимок до слияния. Итог записан в `Documentation/Development/REPOSITORY_CLEANUP_REPORT.md`: `main` и `feature/fallen-guard` указывают на `4ec3bd5` и запушены без force. Параллельная ветка `prototype-archive` не сливалась и не удалялась.
+Это снимок до слияния. Итог записан в `Documentation/Development/REPOSITORY_CLEANUP_REPORT.md`: `main` и `feature/fallen-guard` указывают на `4ec3bd5` и запушены без force. Параллельная ветка с ранним прототипом не вливалась. Позже она снята с remote, имя в документах не хранится.
 
 Ниже текст на момент остановки, до коммита `4ec3bd5`.
 
@@ -35,13 +35,12 @@
 | `origin/feature/player-character-visuals` | `c9f4d07` Play the ranger's existing clips in step with combat. | 0 |
 | `origin/feature/ranger-sword` | `89a0e94` Give the ranger a dark arming sword instead of the practice cube. | 0. Предок `feature/fallen-guard` |
 | `feature/fallen-guard` | `6586822` | живая линия. На 27 коммитов впереди `origin/main` |
-| `origin/prototype-archive` | `3eb16bb` Add Cursor rules for the project layering. | 2 коммита, не входящие в живую линию: `025d7bc`, `3eb16bb` |
 
 Живая история от `ae0db5e`:
 
 `ae0db5e` → `82a236d` (арена) → `2199a70` (develop / combat-polish) → анимация и берег → `a109394` → `c9f4d07` → `89a0e94` → `f342fb0` … → `6586822`.
 
-`prototype-archive` ответвляется от `ae0db5e` другим коммитом `025d7bc` и не влита. Это второй, более ранний импорт прототипа: те же слои Domain / Application / Infrastructure / Presentation, свои ProjectSettings и README. В живой линии тот же каркас уже заменён коммитом `82a236d` и всей последующей игрой. Прямое слияние ожидаемо даст конфликты почти по всему проекту. Единственный файл, которого нет в текущем дереве: `local-editor-rules`. В текущем дереве есть `local-editor-integration`, которого на той ветке нет.
+От `ae0db5e` отходит ещё одна ветка, коммитом `025d7bc`, и она не влита. Это второй, более ранний импорт прототипа: те же слои Domain / Application / Infrastructure / Presentation, свои ProjectSettings и README. В живой линии тот же каркас уже заменён коммитом `82a236d` и всей последующей игрой. Прямое слияние ожидаемо даст конфликты почти по всему проекту. Ветка с remote снята, имя в документах не хранится.
 
 ## Незакоммиченное дерево
 
@@ -72,7 +71,7 @@
 Не сливать без отдельного решения:
 
 1. Рабочее дерево. Сначала отдельный коммит на `feature/fallen-guard`, без `git add .`, без Packages/ProjectSettings/slnx, если они по-прежнему случайная грязь редактора.
-2. `prototype-archive`. Параллельный прототип. Не merge «как есть».
+2. Параллельный ранний прототип. Не merge «как есть». Ветка с remote снята.
 3. Merge-коммит `9310836`. Нового содержимого нет. Его можно не переносить: оба родителя уже в живой линии.
 
 Ветки не удалялись. Force push не выполнялся. `git reset --hard` и `git clean` не выполнялись.
