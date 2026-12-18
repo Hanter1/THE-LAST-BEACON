@@ -36,10 +36,19 @@
 
 Свой код и свои тексты — MIT, copyright 2026 Dmitry Pirogov. Quaternius и Poly Haven остаются CC0. Это записано в `THIRD_PARTY_NOTICES.md`.
 
-## Проверка перед push
+## Проверка
 
 - `git add` был по явным путям, не `git add .`
 - сцена арены и Build Settings в коммит не входили
 - боевые тайминги этим коммитом не менялись
 
-Результат push дописывается после того, как `git push` без `--force` завершится.
+## Push
+
+Обычный push, без `--force`.
+
+| Ветка | Было на origin | Стало |
+| --- | --- | --- |
+| `main` | `ae0db5e` | `4ec3bd5` |
+| `feature/fallen-guard` | `6586822` | `4ec3bd5` |
+
+`main` продвинулся fast-forward на 28 коммитов. Адрес: https://github.com/Hanter1/THE-LAST-BEACON
