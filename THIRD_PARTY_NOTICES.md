@@ -49,6 +49,13 @@ Island ambience under `Assets/_Project/Audio/ForgottenShore/`. All three sources
 
 `WindBed.wav` and `SurfBed.wav` are generated for this project from filtered noise and contain no third-party audio.
 
+## Music
+
+Under `Assets/TheLastBeacon/Audio/Music/Resources/Music/`.
+
+- `ColdSilence.ogg`: [Cold Silence](https://opengameart.org/content/cold-silence) by Eponasoft, CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Unchanged.
+- `CombatPulse.wav` is generated for this project (synthesized drums, drone and strings) and contains no third-party audio.
+
 ## ambientCG, Share Textures, 3dtextures.me
 
 Nothing from those sites is in the repository. ambientCG is CC0, but higher resolutions were behind an account, so they were not downloaded.
