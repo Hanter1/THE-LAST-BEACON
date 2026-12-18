@@ -5,13 +5,17 @@ namespace TheLastBeacon.Presentation.Composition
 {
     /// <summary>
     /// Scene entry point. Awake composes the session and builds the arena.
-    /// There is nothing to assign in the Inspector.
+    /// The only Inspector setting is whether to open on the title screen.
     /// Other behaviours receive <see cref="Session"/> through a serialized
     /// reference to this component. Do not look it up globally.
     /// </summary>
     [DefaultExecutionOrder(-1000)]
     public sealed class GameBootstrap : MonoBehaviour
     {
+        [SerializeField]
+        [Tooltip("Open on the title screen. Off for bootstraps created by tests.")]
+        bool _showTitle;
+
         GameSession _session;
         PlayableWorld _world;
 
@@ -28,7 +32,7 @@ namespace TheLastBeacon.Presentation.Composition
         void Awake()
         {
             _session = GameComposer.Compose();
-            _world = GameComposer.BuildPlayable(_session);
+            _world = GameComposer.BuildPlayable(_session, _showTitle);
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }

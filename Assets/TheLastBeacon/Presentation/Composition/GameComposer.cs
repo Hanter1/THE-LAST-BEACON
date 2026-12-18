@@ -28,7 +28,7 @@ namespace TheLastBeacon.Presentation.Composition
             return new GameSession(events, stateMachine, input);
         }
 
-        public static PlayableWorld BuildPlayable(GameSession session)
+        public static PlayableWorld BuildPlayable(GameSession session, bool showTitle = false)
         {
             if (session == null)
             {
@@ -65,7 +65,8 @@ namespace TheLastBeacon.Presentation.Composition
                 new EnemyMotionSettings(),
                 enemyPerception,
                 new RespawnSite(),
-                new EncounterRoster());
+                new EncounterRoster(),
+                showTitle);
         }
     }
 }

@@ -39,7 +39,8 @@ namespace TheLastBeacon.Presentation.Composition
             EnemyMotionSettings enemyMotion,
             EnemyTuning enemyTuning,
             RespawnSite respawn,
-            EncounterRoster encounters)
+            EncounterRoster encounters,
+            bool showTitle = false)
         {
             if (session == null)
             {
@@ -316,6 +317,7 @@ namespace TheLastBeacon.Presentation.Composition
             ArenaVitals.Create(root.transform, playerCombat);
             EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             BossHealthBar.Create(root.transform, enemyCombat, enemyBrain, "Fallen Guard");
+            GameMenus.Create(root.transform, session.PlayerInput, playerCombat, showTitle);
             if (authoredLevel)
             {
                 FallZone zone = FallZone.FindActive();
