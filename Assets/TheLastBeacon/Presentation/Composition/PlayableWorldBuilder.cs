@@ -311,6 +311,7 @@ namespace TheLastBeacon.Presentation.Composition
                 enemyFacing);
             encounters.Register(new EnemyEncounterLink(enemy));
             player.BindEncounter(encounters);
+            root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
             ArenaVitals.Create(root.transform, playerCombat);
             if (authoredLevel)
             {
