@@ -6,57 +6,44 @@ using UnityEngine.UI;
 namespace TheLastBeacon.Presentation.UI
 {
     /// <summary>
-    /// Screen readout of one <see cref="CombatActor"/>. Bars and labels are assigned
-    /// by the composition root. There is nothing to drag in the Inspector.
+    /// Screen readout of one <see cref="CombatActor"/>: health and stamina bars, each with
+    /// a pale trail for what was just lost. Health pulses when low. Bars are assigned by
+    /// the composition root. There is nothing to drag in the Inspector.
     /// </summary>
     public sealed class PlayerVitalsView : MonoBehaviour
     {
+        const float LowHealth = 0.25f;
+
         CombatActor _actor;
-        Image _healthFill;
-        Image _staminaFill;
-        Text _healthLabel;
-        Text _staminaLabel;
+        Trail _health;
+        Trail _stamina;
+        Color _healthColor;
         bool _ready;
+
+        public float HealthFill
+        {
+            get { return _health != null ? _health.Fill.fillAmount : 0f; }
+        }
+
+        public float StaminaFill
+        {
+            get { return _stamina != null ? _stamina.Fill.fillAmount : 0f; }
+        }
 
         public void Initialize(
             CombatActor actor,
             Image healthFill,
+            Image healthTrail,
             Image staminaFill,
-            Text healthLabel,
-            Text staminaLabel)
+            Image staminaTrail)
         {
-            if (actor == null)
-            {
-                throw new ArgumentNullException(nameof(actor));
-            }
-
-            if (healthFill == null)
-            {
-                throw new ArgumentNullException(nameof(healthFill));
-            }
-
-            if (staminaFill == null)
-            {
-                throw new ArgumentNullException(nameof(staminaFill));
-            }
-
-            if (healthLabel == null)
-            {
-                throw new ArgumentNullException(nameof(healthLabel));
-            }
-
-            if (staminaLabel == null)
-            {
-                throw new ArgumentNullException(nameof(staminaLabel));
-            }
-
-            _actor = actor;
-            _healthFill = healthFill;
-            _staminaFill = staminaFill;
-            _healthLabel = healthLabel;
-            _staminaLabel = staminaLabel;
+            _actor = actor ?? throw new ArgumentNullException(nameof(actor));
+            _health = new Trail(healthFill, healthTrail, 0.7f, 0.6f);
+            _stamina = new Trail(staminaFill, staminaTrail, 0.25f, 1.4f);
+            _healthColor = healthFill.color;
+            _health.Snap(Ratio(actor.Health.Current, actor.Health.Maximum));
+            _stamina.Snap(Ratio(actor.Stamina.Current, actor.Stamina.Maximum));
             _ready = true;
-            Refresh();
         }
 
         void Update()
@@ -66,41 +53,68 @@ namespace TheLastBeacon.Presentation.UI
                 throw new InvalidOperationException("PlayerVitalsView is not initialized.");
             }
 
-            Refresh();
-        }
+            float health = Ratio(_actor.Health.Current, _actor.Health.Maximum);
+            _health.Tick(health, Time.deltaTime);
+            _stamina.Tick(Ratio(_actor.Stamina.Current, _actor.Stamina.Maximum), Time.deltaTime);
 
-        void Refresh()
-        {
-            _healthFill.fillAmount = Ratio(_actor.Health.Current, _actor.Health.Maximum);
-            _staminaFill.fillAmount = Ratio(_actor.Stamina.Current, _actor.Stamina.Maximum);
-            _healthLabel.text = "Health  " + Amount(_actor.Health.Current) + " / " + Amount(_actor.Health.Maximum);
-            _staminaLabel.text = "Stamina  " + Amount(_actor.Stamina.Current) + " / " + Amount(_actor.Stamina.Maximum);
+            float pulse = health > 0f && health < LowHealth ? 0.5f + (0.5f * Mathf.Sin(Time.time * 6f)) : 0f;
+            _health.Fill.color = Color.Lerp(_healthColor, new Color(1f, 0.35f, 0.28f, 1f), pulse * 0.6f);
         }
 
         static float Ratio(float current, float maximum)
         {
-            if (maximum <= 0f)
-            {
-                return 0f;
-            }
-
-            float ratio = current / maximum;
-            if (ratio < 0f)
-            {
-                return 0f;
-            }
-
-            if (ratio > 1f)
-            {
-                return 1f;
-            }
-
-            return ratio;
+            return maximum > 0f ? Mathf.Clamp01(current / maximum) : 0f;
         }
 
-        static int Amount(float value)
+        sealed class Trail
         {
-            return Mathf.RoundToInt(value);
+            readonly float _hold;
+            readonly float _speed;
+            float _value;
+            float _trail;
+            float _releaseAt;
+
+            public Trail(Image fill, Image trail, float hold, float speed)
+            {
+                Fill = fill ?? throw new ArgumentNullException(nameof(fill));
+                Back = trail ?? throw new ArgumentNullException(nameof(trail));
+                _hold = hold;
+                _speed = speed;
+            }
+
+            public Image Fill { get; }
+
+            Image Back { get; }
+
+            public void Snap(float value)
+            {
+                _value = value;
+                _trail = value;
+                Apply();
+            }
+
+            public void Tick(float value, float deltaTime)
+            {
+                if (value < _value - 0.0001f)
+                {
+                    _releaseAt = Time.time + _hold;
+                }
+
+                _value = value;
+                if (Time.time >= _releaseAt)
+                {
+                    _trail = Mathf.MoveTowards(_trail, value, _speed * deltaTime);
+                }
+
+                _trail = Mathf.Max(_trail, value);
+                Apply();
+            }
+
+            void Apply()
+            {
+                Fill.fillAmount = _value;
+                Back.fillAmount = _trail;
+            }
         }
     }
 }
