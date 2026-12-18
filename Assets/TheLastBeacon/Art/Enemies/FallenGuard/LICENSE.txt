@@ -7,6 +7,9 @@ https://creativecommons.org/publicdomain/zero/1.0/
 https://quaternius.com/packs/knightcharacter.html
 https://opengameart.org/content/lowpoly-animated-knight
 
+Armor and leather are Poly Haven CC0 scans, not part of the Quaternius pack:
+Metal Plate 02 and Fabric Leather 02, author Rob Tuytel, https://polyhaven.com/license
+
 The visible guard uses this pack's own Generic clips. They were authored
 for HumanArmature, including Palm.R. The separate mannequin clips are not
 applied to this mesh. This pack has no hit-reaction clip and no stun clip.
