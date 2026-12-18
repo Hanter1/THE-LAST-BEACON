@@ -1,0 +1,6 @@
+Voice-* clips in Resources/CharacterAudio
+Source: "Voice Clip Pack - Male Adventurer RPG" by wolfwoot
+https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg
+License: CC0 1.0 Universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+Changes: converted to mono, high-passed at 90 Hz, trimmed, faded, normalised.

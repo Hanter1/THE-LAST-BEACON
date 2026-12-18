@@ -8,7 +8,8 @@ namespace TheLastBeacon.Presentation.Audio
     /// <summary>
     /// Footsteps by surface, a cloth rustle on the dodge, a blade swish when a swing
     /// goes live, plate and chain on an armoured body, the sound of a landed or blocked
-    /// hit, and the body falling after death. It only listens: it reads
+    /// hit, and the body falling after death. A voiced body also breathes out on some
+    /// swings and dodges, cries out when hurt, and on death. It only listens: it reads
     /// the actor and the transform and never changes timing, hits, or animation.
     /// </summary>
     public sealed class CharacterSounds : MonoBehaviour
@@ -16,6 +17,7 @@ namespace TheLastBeacon.Presentation.Audio
         const float MinStepSpeed = 0.6f;
         const float MinStepGap = 0.2f;
         const float FootLift = 0.07f;
+        const float VoiceGap = 0.6f;
 
         static Dictionary<string, AudioClip[]> _clips;
 
@@ -23,6 +25,8 @@ namespace TheLastBeacon.Presentation.Audio
         bool _armored;
         float _volume;
         AudioSource[] _sources;
+        AudioSource _voice;
+        float _lastVoice = -10f;
         int _nextSource;
         ShoreSurfaceMap _map;
         Transform[] _feet;
@@ -42,7 +46,7 @@ namespace TheLastBeacon.Presentation.Audio
         float _fallAt = -1f;
         bool _ready;
 
-        public void Initialize(CombatActor actor, bool armored, float volume)
+        public void Initialize(CombatActor actor, bool armored, float volume, bool voiced = false)
         {
             _actor = actor ?? throw new ArgumentNullException(nameof(actor));
             _armored = armored;
@@ -50,15 +54,10 @@ namespace TheLastBeacon.Presentation.Audio
             _sources = new AudioSource[3];
             for (int i = 0; i < _sources.Length; i++)
             {
-                AudioSource source = gameObject.AddComponent<AudioSource>();
-                source.playOnAwake = false;
-                source.spatialBlend = 1f;
-                source.rolloffMode = AudioRolloffMode.Logarithmic;
-                source.minDistance = 2.5f;
-                source.maxDistance = 30f;
-                source.dopplerLevel = 0f;
-                _sources[i] = source;
+                _sources[i] = CreateSource();
             }
+
+            _voice = voiced ? CreateSource() : null;
 
             ShoreSurface surface = FindAnyObjectByType<ShoreSurface>();
             _map = surface != null ? surface.Map : null;
@@ -99,6 +98,7 @@ namespace TheLastBeacon.Presentation.Audio
             {
                 Play("Cloth", 0.55f, 0.95f, 1.1f);
                 Step(0.6f);
+                Say("VoiceDodge", 0.5f, 0.45f);
             }
 
             _sawDodge = dodge;
@@ -111,6 +111,8 @@ namespace TheLastBeacon.Presentation.Audio
                 {
                     Play("Chain", 0.22f, 0.9f, 1.05f);
                 }
+
+                Say("VoiceEffort", 0.55f, 0.5f);
             }
 
             _sawLive = live;
@@ -162,6 +164,11 @@ namespace TheLastBeacon.Presentation.Audio
                         Play("HitFlesh", 0.9f, 0.9f, 1.05f);
                         Play("Slash", 0.3f, 0.95f, 1.1f);
                     }
+
+                    if (!hit.Killed)
+                    {
+                        Say("VoicePain", 1f, 0.75f, true);
+                    }
                 }
             }
 
@@ -169,6 +176,7 @@ namespace TheLastBeacon.Presentation.Audio
             if (dead && !_sawDead)
             {
                 _fallAt = Time.time + 0.55f;
+                Say("VoiceDeath", 1f, 0.9f, true);
             }
             else if (!dead)
             {
@@ -295,6 +303,38 @@ namespace TheLastBeacon.Presentation.Audio
             _nextSource = (_nextSource + 1) % _sources.Length;
             source.pitch = UnityEngine.Random.Range(minPitch, maxPitch);
             source.PlayOneShot(clips[UnityEngine.Random.Range(0, clips.Length)], volume * _volume);
+        }
+
+        void Say(string set, float chance, float volume, bool interrupt = false)
+        {
+            if (_voice == null || !_clips.TryGetValue(set, out AudioClip[] clips) || clips.Length == 0)
+            {
+                return;
+            }
+
+            if (!interrupt && (Time.time - _lastVoice < VoiceGap || UnityEngine.Random.value > chance))
+            {
+                return;
+            }
+
+            _lastVoice = Time.time;
+            _voice.Stop();
+            _voice.clip = clips[UnityEngine.Random.Range(0, clips.Length)];
+            _voice.pitch = UnityEngine.Random.Range(0.88f, 0.96f);
+            _voice.volume = volume * _volume;
+            _voice.Play();
+        }
+
+        AudioSource CreateSource()
+        {
+            AudioSource source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Logarithmic;
+            source.minDistance = 2.5f;
+            source.maxDistance = 30f;
+            source.dopplerLevel = 0f;
+            return source;
         }
 
         static void LoadClips()
