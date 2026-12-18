@@ -317,6 +317,7 @@ namespace TheLastBeacon.Presentation.Composition
             ArenaVitals.Create(root.transform, playerCombat);
             EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             BossHealthBar.Create(root.transform, enemyCombat, enemyBrain, "Fallen Guard");
+            LockOnMarker.Create(root.transform, lockOn);
             GameMenus.Create(root.transform, session.PlayerInput, playerCombat, showTitle);
             if (authoredLevel)
             {
