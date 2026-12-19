@@ -427,7 +427,12 @@ namespace TheLastBeacon.Presentation.Composition
             BeaconKindling beacon = null;
             if (authoredLevel)
             {
-                beacon = CreateBeacon(root.transform, blockout.EnemySpawn.position, player, session.PlayerInput, screens, enemy);
+                GameObject lighthouse = GameObject.Find("ForgottenShore/Environment/Lighthouse");
+                if (lighthouse != null)
+                {
+                    beacon = CreateBeacon(root.transform, lighthouse.transform, blockout.EnemySpawn.position, player, session.PlayerInput, screens, enemy);
+                    ShoreEnding.Create(root.transform, beacon, lighthouse.transform, session.PlayerInput, playerCombat, playerObject.transform);
+                }
 
                 FallZone zone = FallZone.FindActive();
                 if (zone != null)
@@ -475,25 +480,17 @@ namespace TheLastBeacon.Presentation.Composition
             return new PlayableWorld(root, player, createdCamera, createdLight);
         }
 
-        /// <summary>
-        /// The kindling spot stands at the foot of the lighthouse on the side facing the arena.
-        /// Null when the level has no lighthouse.
-        /// </summary>
+        /// <summary>The kindling spot stands at the foot of the lighthouse on the side facing the arena.</summary>
         static BeaconKindling CreateBeacon(
             Transform parent,
+            Transform lighthouse,
             Vector3 arena,
             ThirdPersonPlayer player,
             IPlayerInput input,
             EncounterScreens titles,
             TestEnemy guard)
         {
-            GameObject lighthouse = GameObject.Find("ForgottenShore/Environment/Lighthouse");
-            if (lighthouse == null)
-            {
-                return null;
-            }
-
-            Vector3 foot = lighthouse.transform.position;
+            Vector3 foot = lighthouse.position;
             Vector3 toward = arena - foot;
             toward.y = 0f;
             Vector3 door = foot + (toward.normalized * BeaconDoorDistance);
@@ -504,7 +501,7 @@ namespace TheLastBeacon.Presentation.Composition
 
             return BeaconKindling.Create(
                 parent,
-                lighthouse.transform,
+                lighthouse,
                 door,
                 player,
                 input,

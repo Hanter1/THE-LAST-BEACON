@@ -39,6 +39,9 @@ namespace TheLastBeacon.Presentation.World
         MaterialPropertyBlock _block;
         float _kindleAt = -1f;
 
+        /// <summary>Raised when the player kindles the beacon, not when a save lights it.</summary>
+        public event Action Kindled;
+
         public bool IsLit { get; private set; }
 
         public bool IsNear { get; private set; }
@@ -103,6 +106,8 @@ namespace TheLastBeacon.Presentation.World
                 _audio.volume = SoundMix.Effects;
                 _audio.Play();
             }
+
+            Kindled?.Invoke();
         }
 
         /// <summary>A beacon lit in an earlier run burns from the start, without the ceremony.</summary>
