@@ -8,9 +8,10 @@ namespace TheLastBeacon.Presentation.World
 {
     /// <summary>
     /// Keeps the carried souls, the flask's charges, vigor and endurance, the lit bonfire, the stain
-    /// of lost souls and the guard's defeat in PlayerPrefs between runs. It stays idle until the title
-    /// chooses Continue or New game, then writes on every change and on quit. Continue puts the player
-    /// at the lit bonfire, the stain back where the body fell, and a defeated guard out of the world.
+    /// of lost souls, the guard's defeat and the kindled beacon in PlayerPrefs between runs. It stays
+    /// idle until the title chooses Continue or New game, then writes on every change and on quit.
+    /// Continue puts the player at the lit bonfire, the stain back where the body fell, a defeated
+    /// guard out of the world, and a kindled beacon alight.
     /// </summary>
     public sealed class ProgressKeeper : MonoBehaviour
     {
@@ -20,6 +21,7 @@ namespace TheLastBeacon.Presentation.World
         const string VigorKey = "TheLastBeacon.Save.Vigor";
         const string EnduranceKey = "TheLastBeacon.Save.Endurance";
         const string GuardKey = "TheLastBeacon.Save.GuardFallen";
+        const string BeaconKey = "TheLastBeacon.Save.BeaconLit";
         const string StainKey = "TheLastBeacon.Save.Stain";
         const string StainXKey = "TheLastBeacon.Save.StainX";
         const string StainYKey = "TheLastBeacon.Save.StainY";
@@ -33,6 +35,8 @@ namespace TheLastBeacon.Presentation.World
         TestEnemy _guard;
         bool _guardGone;
         bool _writtenGuard;
+        BeaconKindling _beacon;
+        bool _writtenBeacon;
         int _writtenSouls = -1;
         int _writtenFlask = -1;
         int _writtenBonfire = -1;
@@ -78,6 +82,11 @@ namespace TheLastBeacon.Presentation.World
             get { return PlayerPrefs.GetInt(GuardKey, 0) == 1; }
         }
 
+        public static bool SavedBeaconLit
+        {
+            get { return PlayerPrefs.GetInt(BeaconKey, 0) == 1; }
+        }
+
         public static int SavedStain
         {
             get { return Mathf.Max(0, PlayerPrefs.GetInt(StainKey, 0)); }
@@ -101,7 +110,8 @@ namespace TheLastBeacon.Presentation.World
             Transform entrance,
             BonfireInteraction bonfire,
             SoulHarvest harvest,
-            TestEnemy guard)
+            TestEnemy guard,
+            BeaconKindling beacon)
         {
             if (parent == null)
             {
@@ -117,6 +127,7 @@ namespace TheLastBeacon.Presentation.World
             keeper._bonfire = bonfire;
             keeper._harvest = harvest ?? throw new ArgumentNullException(nameof(harvest));
             keeper._guard = guard ?? throw new ArgumentNullException(nameof(guard));
+            keeper._beacon = beacon;
             return keeper;
         }
 
@@ -146,6 +157,11 @@ namespace TheLastBeacon.Presentation.World
             {
                 _guardGone = true;
                 _guard.gameObject.SetActive(false);
+            }
+
+            if (SavedBeaconLit && _beacon != null)
+            {
+                _beacon.LightAtOnce();
             }
 
             int bonfire = SavedBonfire;
@@ -186,6 +202,7 @@ namespace TheLastBeacon.Presentation.World
             PlayerPrefs.DeleteKey(VigorKey);
             PlayerPrefs.DeleteKey(EnduranceKey);
             PlayerPrefs.DeleteKey(GuardKey);
+            PlayerPrefs.DeleteKey(BeaconKey);
             PlayerPrefs.DeleteKey(StainKey);
             PlayerPrefs.DeleteKey(StainXKey);
             PlayerPrefs.DeleteKey(StainYKey);
@@ -208,6 +225,7 @@ namespace TheLastBeacon.Presentation.World
                     || _player.Level.Vigor != _writtenVigor
                     || _player.Level.Endurance != _writtenEndurance
                     || GuardFallen() != _writtenGuard
+                    || BeaconLit() != _writtenBeacon
                     || Stain() != _writtenStain
                     || _player.Souls.StainsLeft != _writtenStainsLeft))
             {
@@ -228,6 +246,11 @@ namespace TheLastBeacon.Presentation.World
             return _guardGone || _guard.IsDefeated;
         }
 
+        bool BeaconLit()
+        {
+            return _beacon != null && _beacon.IsLit;
+        }
+
         int Stain()
         {
             return _player.Souls.HasStain ? _player.Souls.StainAmount : 0;
@@ -241,6 +264,7 @@ namespace TheLastBeacon.Presentation.World
             _writtenVigor = _player.Level.Vigor;
             _writtenEndurance = _player.Level.Endurance;
             _writtenGuard = GuardFallen();
+            _writtenBeacon = BeaconLit();
             _writtenStain = Stain();
             _writtenStainsLeft = _player.Souls.StainsLeft;
             PlayerPrefs.SetInt(SoulsKey, _writtenSouls);
@@ -249,6 +273,7 @@ namespace TheLastBeacon.Presentation.World
             PlayerPrefs.SetInt(VigorKey, _writtenVigor);
             PlayerPrefs.SetInt(EnduranceKey, _writtenEndurance);
             PlayerPrefs.SetInt(GuardKey, _writtenGuard ? 1 : 0);
+            PlayerPrefs.SetInt(BeaconKey, _writtenBeacon ? 1 : 0);
             if (_writtenStain > 0)
             {
                 Vector3 point = _harvest.DeathPoint;

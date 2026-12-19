@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TheLastBeacon.Application.Input;
 using TheLastBeacon.Application.Movement;
 using TheLastBeacon.Application.Sessions;
 using TheLastBeacon.Domain.Combat;
@@ -34,6 +35,7 @@ namespace TheLastBeacon.Presentation.Composition
 
         /// <summary>Just over the guard's head at full size; a lesser foe's bar scales with its height.</summary>
         const float BarHeight = 1.93f;
+        const float BeaconDoorDistance = 6.4f;
         static readonly float[] MinionRouteMeters = { 20f, 35f, 37f };
         static readonly float[] MinionSideMeters = { 0f, -1.2f, 1.6f };
 
@@ -422,8 +424,11 @@ namespace TheLastBeacon.Presentation.Composition
             GameMenus menus = GameMenus.Create(root.transform, session.PlayerInput, playerCombat, rig, showTitle);
             menus.BindHints(ControlHints.Create(root.transform, session.PlayerInput, enemyBrain, menus));
             BonfireInteraction interaction = null;
+            BeaconKindling beacon = null;
             if (authoredLevel)
             {
+                beacon = CreateBeacon(root.transform, blockout.EnemySpawn.position, player, session.PlayerInput, screens, enemy);
+
                 FallZone zone = FallZone.FindActive();
                 if (zone != null)
                 {
@@ -461,12 +466,50 @@ namespace TheLastBeacon.Presentation.Composition
                     authoredLevel ? blockout.PlayerSpawn : null,
                     interaction,
                     harvest,
-                    enemy));
+                    enemy,
+                    beacon));
             }
 
             GameObject createdCamera = EnsureMainCamera();
             GameObject createdLight = EnsureDirectionalLight();
             return new PlayableWorld(root, player, createdCamera, createdLight);
+        }
+
+        /// <summary>
+        /// The kindling spot stands at the foot of the lighthouse on the side facing the arena.
+        /// Null when the level has no lighthouse.
+        /// </summary>
+        static BeaconKindling CreateBeacon(
+            Transform parent,
+            Vector3 arena,
+            ThirdPersonPlayer player,
+            IPlayerInput input,
+            EncounterScreens titles,
+            TestEnemy guard)
+        {
+            GameObject lighthouse = GameObject.Find("ForgottenShore/Environment/Lighthouse");
+            if (lighthouse == null)
+            {
+                return null;
+            }
+
+            Vector3 foot = lighthouse.transform.position;
+            Vector3 toward = arena - foot;
+            toward.y = 0f;
+            Vector3 door = foot + (toward.normalized * BeaconDoorDistance);
+            if (NavMesh.SamplePosition(door, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+            {
+                door = hit.position;
+            }
+
+            return BeaconKindling.Create(
+                parent,
+                lighthouse.transform,
+                door,
+                player,
+                input,
+                titles,
+                () => guard.IsDefeated || !guard.gameObject.activeSelf);
         }
 
         static void CreateGround(Transform parent, Material material)
