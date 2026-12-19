@@ -283,6 +283,7 @@ namespace TheLastBeacon.Presentation.Composition
             player.BindFeedback(playerFeedback);
             player.BindRespawn(respawn);
             playerObject.AddComponent<FlaskPresence>().Initialize(player.Flask);
+            playerObject.AddComponent<DrinkPose>().Initialize(player.Flask);
             Vector3 enemySpawn = new Vector3(0f, 0.2f, enemyMotion.SpawnForward);
             Quaternion enemyFacing = Quaternion.identity;
             if (authoredLevel)
