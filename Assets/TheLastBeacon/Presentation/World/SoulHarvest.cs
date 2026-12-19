@@ -18,6 +18,7 @@ namespace TheLastBeacon.Presentation.World
     {
         public const int GuardReward = 250;
         public const int MinionReward = 50;
+        public const int BruteReward = 120;
         public const float Range = 1.8f;
         const float MessageSeconds = 2f;
         const float FlareSeconds = 1.2f;

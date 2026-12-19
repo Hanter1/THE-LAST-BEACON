@@ -29,12 +29,35 @@ namespace TheLastBeacon.Presentation.Composition
     {
         public const string PlayerLayerName = "Player";
         public const string PlayerTagName = "Player";
-        const float MinionScale = 0.88f;
         const float MinionGuardClearance = 14f;
         const float MinionBonfireClearance = 10f;
+
+        /// <summary>Just over the guard's head at full size; a lesser foe's bar scales with its height.</summary>
+        const float BarHeight = 1.93f;
         static readonly float[] MinionRouteMeters = { 20f, 35f, 37f };
         static readonly float[] MinionSideMeters = { 0f, -1.2f, 1.6f };
-        static readonly Color MinionShade = new Color(0.55f, 0.55f, 0.6f, 1f);
+
+        /// <summary>How a lesser foe differs from the guard's body. Tempo slows the animator and the walk.</summary>
+        sealed class FoeLook
+        {
+            public Vector3 Scale;
+            public Color Shade;
+            public float Tempo;
+        }
+
+        static readonly FoeLook MinionLook = new FoeLook
+        {
+            Scale = Vector3.one * 0.88f,
+            Shade = new Color(0.55f, 0.55f, 0.6f, 1f),
+            Tempo = 1f,
+        };
+
+        static readonly FoeLook BruteLook = new FoeLook
+        {
+            Scale = new Vector3(1.1f, 0.97f, 1.1f),
+            Shade = new Color(0.62f, 0.44f, 0.38f, 1f),
+            Tempo = 0.8f,
+        };
 
         public static PlayableWorld Build(
             GameSession session,
@@ -334,6 +357,7 @@ namespace TheLastBeacon.Presentation.Composition
                 int count = Mathf.Min(spots.Count, Mathf.Min(minionCombats.Length, minionBrains.Length));
                 for (int i = 0; i < count; i++)
                 {
+                    bool brute = i == GameComposer.BruteIndex;
                     TestEnemy minion = CreateTestEnemy(
                         root.transform,
                         playerObject.transform,
@@ -346,8 +370,8 @@ namespace TheLastBeacon.Presentation.Composition
                         lockOn,
                         spots[i].position,
                         spots[i].rotation,
-                        true);
-                    minion.name = "ShoreWretch_" + (i + 1);
+                        brute ? BruteLook : MinionLook);
+                    minion.name = brute ? "ShoreBrute" : "ShoreWretch_" + (i + 1);
                     encounters.Register(new EnemyEncounterLink(minion));
                     minions.Add(minionCombats[i]);
                     minionBodies.Add(minion.transform);
@@ -373,7 +397,7 @@ namespace TheLastBeacon.Presentation.Composition
             harvest.AddBounty(enemyCombat, SoulHarvest.GuardReward);
             for (int i = 0; i < minions.Count; i++)
             {
-                harvest.AddBounty(minions[i], SoulHarvest.MinionReward);
+                harvest.AddBounty(minions[i], i == GameComposer.BruteIndex ? SoulHarvest.BruteReward : SoulHarvest.MinionReward);
             }
             EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             DeathMood.Create(root.transform, playerCombat);
@@ -387,7 +411,8 @@ namespace TheLastBeacon.Presentation.Composition
                 EnemyHealthBars bars = EnemyHealthBars.Create(root.transform, lockOn);
                 for (int i = 0; i < minions.Count; i++)
                 {
-                    bars.Track(minions[i], minionBodies[i]);
+                    FoeLook look = i == GameComposer.BruteIndex ? BruteLook : MinionLook;
+                    bars.Track(minions[i], minionBodies[i], BarHeight * look.Scale.y);
                 }
             }
 
@@ -507,7 +532,7 @@ namespace TheLastBeacon.Presentation.Composition
             TargetLockOnController lockOn,
             Vector3 spawn,
             Quaternion homeRotation,
-            bool lesser = false)
+            FoeLook look = null)
         {
             NavMeshHit navHit;
             if (!NavMesh.SamplePosition(spawn, out navHit, 2f, NavMesh.AllAreas))
@@ -565,9 +590,10 @@ namespace TheLastBeacon.Presentation.Composition
                 animation,
                 enemyPresenter,
                 enemyConfiguration);
-            if (lesser)
+            if (look != null)
             {
-                MakeLesser(enemy.transform, body.transform);
+                MakeLesser(enemy.transform, body.transform, look);
+                agent.speed *= look.Tempo;
             }
 
             var feedback = enemy.AddComponent<CombatFeedback>();
@@ -663,18 +689,22 @@ namespace TheLastBeacon.Presentation.Composition
             return false;
         }
 
-        /// <summary>The guard's body, a little smaller and darker, for a lesser foe.</summary>
-        static void MakeLesser(Transform enemy, Transform body)
+        /// <summary>The guard's body, rescaled, shaded and retimed for a lesser foe.</summary>
+        static void MakeLesser(Transform enemy, Transform body, FoeLook look)
         {
-            body.localScale *= MinionScale;
-            body.localPosition *= MinionScale;
+            body.localScale = Vector3.Scale(body.localScale, look.Scale);
+            body.localPosition = Vector3.Scale(body.localPosition, look.Scale);
             Transform visual = enemy.Find("Visual");
             if (visual == null)
             {
                 return;
             }
 
-            visual.localScale = Vector3.one * MinionScale;
+            visual.localScale = look.Scale;
+            foreach (Animator animator in visual.GetComponentsInChildren<Animator>(true))
+            {
+                animator.speed = look.Tempo;
+            }
             foreach (Renderer renderer in visual.GetComponentsInChildren<Renderer>(true))
             {
                 if (renderer.GetComponentInParent<WeaponSocket>() != null)
@@ -687,7 +717,7 @@ namespace TheLastBeacon.Presentation.Composition
                 {
                     if (materials[i].HasProperty("_BaseColor"))
                     {
-                        materials[i].SetColor("_BaseColor", materials[i].GetColor("_BaseColor") * MinionShade);
+                        materials[i].SetColor("_BaseColor", materials[i].GetColor("_BaseColor") * look.Shade);
                     }
                 }
 

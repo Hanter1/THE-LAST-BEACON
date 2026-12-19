@@ -90,5 +90,11 @@ namespace TheLastBeacon.Domain.Enemy
         {
             return new EnemyTuning(6f, 9f, 1.25f, 0.55f, 8f, 0.30f, 1.05f);
         }
+
+        /// <summary>A heavy lesser foe: a slower telegraph and a shorter stagger.</summary>
+        public static EnemyTuning CreateBrute()
+        {
+            return new EnemyTuning(6f, 9f, 1.25f, 0.35f, 8f, 0.375f, 1.05f);
+        }
     }
 }

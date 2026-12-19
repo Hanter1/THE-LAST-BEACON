@@ -126,6 +126,27 @@ namespace TheLastBeacon.Domain.Combat
                 0.40f);
         }
 
+        /// <summary>
+        /// A heavy lesser foe: every phase a quarter longer, matching its body animating at 0.8,
+        /// harder blows and more health than a minion, still short of the guard.
+        /// </summary>
+        public static CombatTuning CreateBrute()
+        {
+            var light = new ActionProfile(0.50f, 0.275f, 0.60f, 11f, 8f, false);
+            var heavy = new ActionProfile(0.6875f, 0.35f, 0.775f, 16f, 14f, false);
+            return new CombatTuning(
+                light,
+                heavy,
+                new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
+                new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
+                0.5625f,
+                0.35f,
+                45f,
+                100f,
+                20f,
+                0.40f);
+        }
+
         public static CombatTuning CreateDefault()
         {
             return new CombatTuning(

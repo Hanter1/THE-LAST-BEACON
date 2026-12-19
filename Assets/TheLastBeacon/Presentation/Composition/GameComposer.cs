@@ -22,6 +22,9 @@ namespace TheLastBeacon.Presentation.Composition
         public const int FirstMinionId = 3;
         public const int MinionCount = 3;
 
+        /// <summary>The first lesser foe on the route, alone on the switchback, is the brute.</summary>
+        public const int BruteIndex = 0;
+
         public static GameSession Compose()
         {
             var events = new DomainEventBus();
@@ -57,8 +60,12 @@ namespace TheLastBeacon.Presentation.Composition
 
             var minionTuning = CombatTuning.CreateMinion();
             var minionPerception = EnemyTuning.CreateMinion();
+            var bruteTuning = CombatTuning.CreateBrute();
+            var brutePerception = EnemyTuning.CreateBrute();
             if (minionPerception.AttackStaminaCost != minionTuning.LightAttack.StaminaCost
-                || minionPerception.HeavyStaminaCost != minionTuning.HeavyAttack.StaminaCost)
+                || minionPerception.HeavyStaminaCost != minionTuning.HeavyAttack.StaminaCost
+                || brutePerception.AttackStaminaCost != bruteTuning.LightAttack.StaminaCost
+                || brutePerception.HeavyStaminaCost != bruteTuning.HeavyAttack.StaminaCost)
             {
                 throw new InvalidOperationException(
                     "Minion perception stamina costs do not match the minion swings.");
@@ -68,8 +75,9 @@ namespace TheLastBeacon.Presentation.Composition
             var minionBrains = new EnemyBrain[MinionCount];
             for (int i = 0; i < MinionCount; i++)
             {
-                minionCombats[i] = new CombatActor(FirstMinionId + i, minionTuning);
-                minionBrains[i] = new EnemyBrain(minionCombats[i], minionPerception);
+                bool brute = i == BruteIndex;
+                minionCombats[i] = new CombatActor(FirstMinionId + i, brute ? bruteTuning : minionTuning);
+                minionBrains[i] = new EnemyBrain(minionCombats[i], brute ? brutePerception : minionPerception);
             }
 
             var playerMotion = new CombatMotionSettings();
