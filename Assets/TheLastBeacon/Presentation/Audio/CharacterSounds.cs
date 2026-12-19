@@ -6,7 +6,8 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.Audio
 {
     /// <summary>
-    /// Footsteps by surface, a cloth rustle on the dodge, a blade swish when a swing
+    /// Footsteps by surface, a push and a landing for a body on a CharacterController (the
+    /// landing heavier after a long fall), a cloth rustle on the dodge, a blade swish when a swing
     /// goes live, plate and chain on an armoured body, the sound of a landed or blocked
     /// hit, and the body falling after death. A voiced body also breathes out on some
     /// swings and dodges, cries out when hurt, and on death. It only listens: it reads
@@ -18,6 +19,8 @@ namespace TheLastBeacon.Presentation.Audio
         const float MinStepGap = 0.2f;
         const float FootLift = 0.07f;
         const float VoiceGap = 0.6f;
+        const float JumpRise = 2f;
+        const float MinAirTime = 0.3f;
 
         static Dictionary<string, AudioClip[]> _clips;
 
@@ -44,6 +47,11 @@ namespace TheLastBeacon.Presentation.Audio
         bool _sawDead;
         int _seenHits;
         float _fallAt = -1f;
+        CharacterController _controller;
+        bool _airborne;
+        bool _jumpHeard;
+        float _airTime;
+        float _fallSpeed;
         bool _ready;
 
         public void Initialize(CombatActor actor, bool armored, float volume, bool voiced = false)
@@ -63,6 +71,7 @@ namespace TheLastBeacon.Presentation.Audio
             ShoreSurface surface = FindAnyObjectByType<ShoreSurface>();
             _map = surface != null ? surface.Map : null;
             _lastPosition = transform.position;
+            _controller = GetComponent<CharacterController>();
             _sawDodge = actor.DodgeBurst;
             _sawLive = actor.CanConnectHits;
             _sawDead = actor.IsDead;
@@ -84,15 +93,17 @@ namespace TheLastBeacon.Presentation.Audio
             float vertical = delta.y / Time.deltaTime;
             delta.y = 0f;
             float speed = delta.magnitude / Time.deltaTime;
-            if (speed > 20f)
+            if (speed > 20f || Mathf.Abs(vertical) > 40f)
             {
                 _speed = 0f;
                 _stride = 0f;
                 _feet = null;
+                _airborne = false;
                 return;
             }
 
             _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-12f * Time.deltaTime));
+            HearAir(vertical);
 
             bool dodge = _actor.DodgeBurst;
             if (dodge && !_sawDodge)
@@ -119,7 +130,7 @@ namespace TheLastBeacon.Presentation.Audio
             _sawLive = live;
             HearHits();
 
-            bool walking = !_actor.IsDead && !dodge && Mathf.Abs(vertical) < 3f && _speed > MinStepSpeed;
+            bool walking = !_actor.IsDead && !dodge && !_airborne && Mathf.Abs(vertical) < 3f && _speed > MinStepSpeed;
             if (!walking)
             {
                 _stride = 0f;
@@ -139,6 +150,60 @@ namespace TheLastBeacon.Presentation.Audio
             {
                 _stride -= length;
                 Step(1f);
+            }
+        }
+
+        void HearAir(float vertical)
+        {
+            if (_controller == null || _actor.IsDead)
+            {
+                _airborne = false;
+                return;
+            }
+
+            if (!_controller.isGrounded)
+            {
+                if (!_airborne)
+                {
+                    _airborne = true;
+                    _jumpHeard = false;
+                    _airTime = 0f;
+                    _fallSpeed = 0f;
+                }
+
+                _airTime += Time.deltaTime;
+                _fallSpeed = Mathf.Max(_fallSpeed, -vertical);
+                if (!_jumpHeard && _airTime < 0.15f && vertical > JumpRise)
+                {
+                    _jumpHeard = true;
+                    Play("Cloth", 0.4f, 1f, 1.15f);
+                    _lastStep = -1f;
+                    Step(0.55f);
+                    Say("VoiceEffort", 0.35f, 0.4f);
+                }
+
+                return;
+            }
+
+            if (!_airborne)
+            {
+                return;
+            }
+
+            _airborne = false;
+            if (_airTime < MinAirTime)
+            {
+                return;
+            }
+
+            float impact = Mathf.InverseLerp(3f, 12f, _fallSpeed);
+            _lastStep = -1f;
+            Step(0.9f + (0.6f * impact), 0.85f);
+            Play("Cloth", 0.45f, 0.85f, 0.95f);
+            if (impact > 0.4f)
+            {
+                Play("Fall", 0.3f + (0.5f * impact), 0.95f, 1.05f);
+                Say("VoiceEffort", 0.6f, 0.5f);
             }
         }
 
@@ -258,7 +323,7 @@ namespace TheLastBeacon.Presentation.Audio
             }
         }
 
-        void Step(float weight)
+        void Step(float weight, float pitch = 1f)
         {
             if (Time.time - _lastStep < MinStepGap)
             {
@@ -273,13 +338,13 @@ namespace TheLastBeacon.Presentation.Audio
             switch (surface)
             {
                 case FootSurface.Stone:
-                    Play("StepStone", 0.75f * level, 0.9f, 1.05f);
+                    Play("StepStone", 0.75f * level, 0.9f * pitch, 1.05f * pitch);
                     break;
                 case FootSurface.Path:
-                    Play("StepPath", 0.8f * level, 0.92f, 1.06f);
+                    Play("StepPath", 0.8f * level, 0.92f * pitch, 1.06f * pitch);
                     break;
                 default:
-                    Play("StepEarth", 0.7f * level, 0.9f, 1.08f);
+                    Play("StepEarth", 0.7f * level, 0.9f * pitch, 1.08f * pitch);
                     break;
             }
 
