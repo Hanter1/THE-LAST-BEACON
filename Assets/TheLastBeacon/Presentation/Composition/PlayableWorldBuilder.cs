@@ -319,6 +319,13 @@ namespace TheLastBeacon.Presentation.Composition
             root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
             ArenaVitals.Create(root.transform, playerCombat);
             FlaskCounter.Create(root.transform, player.Flask);
+            SoulCounter.Create(root.transform, player.Souls);
+            SoulHarvest.Create(
+                root.transform,
+                player,
+                enemyCombat,
+                session.PlayerInput,
+                BonfirePromptView.Create(root.transform));
             EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             DeathMood.Create(root.transform, playerCombat);
             VictoryMood.Create(root.transform, playerCombat, enemyCombat);
