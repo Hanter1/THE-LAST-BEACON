@@ -84,5 +84,11 @@ namespace TheLastBeacon.Domain.Enemy
         {
             return new EnemyTuning(8f, 10f, 1.25f, 0.55f, 8f, 0.30f, 1.05f);
         }
+
+        /// <summary>A lesser foe notices later and gives up sooner than the guard.</summary>
+        public static EnemyTuning CreateMinion()
+        {
+            return new EnemyTuning(6f, 9f, 1.25f, 0.55f, 8f, 0.30f, 1.05f);
+        }
     }
 }

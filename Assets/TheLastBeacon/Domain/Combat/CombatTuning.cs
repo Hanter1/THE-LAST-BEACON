@@ -108,6 +108,24 @@ namespace TheLastBeacon.Domain.Combat
                 0.40f);
         }
 
+        /// <summary>A lesser foe: the guard's swing timings, softer blows, less health.</summary>
+        public static CombatTuning CreateMinion()
+        {
+            var light = new ActionProfile(0.40f, 0.22f, 0.48f, 8f, 8f, false);
+            var heavy = new ActionProfile(0.55f, 0.28f, 0.62f, 12f, 14f, false);
+            return new CombatTuning(
+                light,
+                heavy,
+                new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
+                new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
+                0.45f,
+                0.35f,
+                30f,
+                100f,
+                20f,
+                0.40f);
+        }
+
         public static CombatTuning CreateDefault()
         {
             return new CombatTuning(
