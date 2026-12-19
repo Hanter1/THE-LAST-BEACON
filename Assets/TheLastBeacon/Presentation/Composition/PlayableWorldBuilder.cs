@@ -335,6 +335,10 @@ namespace TheLastBeacon.Presentation.Composition
             LockOnMarker.Create(root.transform, lockOn);
             GameMenus menus = GameMenus.Create(root.transform, session.PlayerInput, playerCombat, rig, showTitle);
             menus.BindHints(ControlHints.Create(root.transform, session.PlayerInput, enemyBrain, menus));
+            if (showTitle)
+            {
+                menus.BindSave(SoulKeeper.Create(root.transform, player.Souls));
+            }
             if (authoredLevel)
             {
                 FallZone zone = FallZone.FindActive();
