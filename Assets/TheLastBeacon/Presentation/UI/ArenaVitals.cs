@@ -62,6 +62,10 @@ namespace TheLastBeacon.Presentation.UI
 
             var view = canvasObject.AddComponent<PlayerVitalsView>();
             view.Initialize(player, health[1], health[0], stamina[1], stamina[0]);
+            view.BindHealthLength(
+                new[] { health[2].rectTransform, health[3].rectTransform, health[0].rectTransform, health[1].rectTransform },
+                HealthWidth,
+                player.Health.Maximum);
             return view;
         }
 
@@ -76,11 +80,11 @@ namespace TheLastBeacon.Presentation.UI
             float width,
             float height)
         {
-            CreateImage(parent, name + "Frame", sprite, new Color(0.01f, 0.01f, 0.01f, 0.8f), Left - 2f, y - 2f, width + 4f, height + 4f, false);
-            CreateImage(parent, name + "Back", sprite, back, Left, y, width, height, false);
+            Image frameImage = CreateImage(parent, name + "Frame", sprite, new Color(0.01f, 0.01f, 0.01f, 0.8f), Left - 2f, y - 2f, width + 4f, height + 4f, false);
+            Image backImage = CreateImage(parent, name + "Back", sprite, back, Left, y, width, height, false);
             Image trailImage = CreateImage(parent, name + "Trail", sprite, trail, Left, y, width, height, true);
             Image fillImage = CreateImage(parent, name + "Fill", sprite, fill, Left, y, width, height, true);
-            return new[] { trailImage, fillImage };
+            return new[] { trailImage, fillImage, frameImage, backImage };
         }
 
         static Image CreateImage(

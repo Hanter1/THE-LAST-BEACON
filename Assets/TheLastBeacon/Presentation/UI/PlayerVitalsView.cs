@@ -7,12 +7,14 @@ namespace TheLastBeacon.Presentation.UI
 {
     /// <summary>
     /// Screen readout of one <see cref="CombatActor"/>: health and stamina bars, each with
-    /// a pale trail for what was just lost. Health pulses when low. Bars are assigned by
-    /// the composition root. There is nothing to drag in the Inspector.
+    /// a pale trail for what was just lost. Health pulses when low, and its bar grows longer
+    /// as maximum health is raised. Bars are assigned by the composition root. There is
+    /// nothing to drag in the Inspector.
     /// </summary>
     public sealed class PlayerVitalsView : MonoBehaviour
     {
         const float LowHealth = 0.25f;
+        const float GrowPerSecond = 300f;
 
         static readonly Color RefillColor = new Color(1f, 0.78f, 0.4f, 1f);
 
@@ -20,12 +22,39 @@ namespace TheLastBeacon.Presentation.UI
         Trail _health;
         Trail _stamina;
         Color _healthColor;
+        RectTransform[] _healthParts;
+        float[] _partPadding;
+        float _baseWidth;
+        float _baseMaximum;
+        float _width;
         float _glow;
         bool _ready;
 
         public float HealthFill
         {
             get { return _health != null ? _health.Fill.fillAmount : 0f; }
+        }
+
+        public float HealthWidth
+        {
+            get { return _width; }
+        }
+
+        /// <summary>
+        /// The health bar's parts keep their extra width over the fill; the fill is
+        /// <paramref name="baseWidth"/> at <paramref name="baseMaximum"/> health and grows in proportion.
+        /// </summary>
+        public void BindHealthLength(RectTransform[] parts, float baseWidth, float baseMaximum)
+        {
+            _healthParts = parts ?? throw new ArgumentNullException(nameof(parts));
+            _baseWidth = baseWidth;
+            _baseMaximum = baseMaximum;
+            _width = baseWidth;
+            _partPadding = new float[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                _partPadding[i] = parts[i].sizeDelta.x - baseWidth;
+            }
         }
 
         public float StaminaFill
@@ -64,6 +93,29 @@ namespace TheLastBeacon.Presentation.UI
             Color color = Color.Lerp(_healthColor, new Color(1f, 0.35f, 0.28f, 1f), pulse * 0.6f);
             _glow = Mathf.MoveTowards(_glow, _health.Refilling ? 1f : 0f, Time.deltaTime / (_health.Refilling ? 0.15f : 0.6f));
             _health.Fill.color = Color.Lerp(color, RefillColor, _glow * 0.75f);
+            Lengthen();
+        }
+
+        void Lengthen()
+        {
+            if (_healthParts == null || _baseMaximum <= 0f)
+            {
+                return;
+            }
+
+            float target = _baseWidth * (_actor.Health.Maximum / _baseMaximum);
+            if (Mathf.Approximately(_width, target))
+            {
+                return;
+            }
+
+            _width = Mathf.MoveTowards(_width, target, GrowPerSecond * Time.deltaTime);
+            for (int i = 0; i < _healthParts.Length; i++)
+            {
+                Vector2 size = _healthParts[i].sizeDelta;
+                size.x = _width + _partPadding[i];
+                _healthParts[i].sizeDelta = size;
+            }
         }
 
         static float Ratio(float current, float maximum)
