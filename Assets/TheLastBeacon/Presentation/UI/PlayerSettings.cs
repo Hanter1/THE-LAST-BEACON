@@ -3,7 +3,8 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.UI
 {
     /// <summary>
-    /// The player's volumes, mouse sensitivity and look inversion, kept in PlayerPrefs between runs.
+    /// The player's volumes, mouse sensitivity, look inversion and comfort switches, kept in
+    /// PlayerPrefs between runs.
     /// </summary>
     public static class PlayerSettings
     {
@@ -15,6 +16,8 @@ namespace TheLastBeacon.Presentation.UI
         const string EffectsKey = "TheLastBeacon.EffectsVolume";
         const string LookScaleKey = "TheLastBeacon.LookScale";
         const string InvertYKey = "TheLastBeacon.InvertY";
+        const string CameraShakeKey = "TheLastBeacon.CameraShake";
+        const string ScreenFlashesKey = "TheLastBeacon.ScreenFlashes";
 
         public static float Volume
         {
@@ -44,6 +47,19 @@ namespace TheLastBeacon.Presentation.UI
         {
             get { return PlayerPrefs.GetInt(InvertYKey, 0) == 1; }
             set { PlayerPrefs.SetInt(InvertYKey, value ? 1 : 0); }
+        }
+
+        public static bool CameraShake
+        {
+            get { return PlayerPrefs.GetInt(CameraShakeKey, 1) == 1; }
+            set { PlayerPrefs.SetInt(CameraShakeKey, value ? 1 : 0); }
+        }
+
+        /// <summary>Red hurt flashes and the throbbing low-health edges.</summary>
+        public static bool ScreenFlashes
+        {
+            get { return PlayerPrefs.GetInt(ScreenFlashesKey, 1) == 1; }
+            set { PlayerPrefs.SetInt(ScreenFlashesKey, value ? 1 : 0); }
         }
 
         public static void Save()

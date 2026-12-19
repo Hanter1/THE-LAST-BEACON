@@ -26,9 +26,11 @@ namespace TheLastBeacon.Presentation.UI
         const float RepeatGap = 0.07f;
         const string ChooseHint = "W / S  choose        Enter  confirm";
         const string AdjustHint = "W / S  choose        A / D  adjust        Esc  back";
-        const int SettingsItems = 7;
-        const int BackItem = 6;
-        const int HintsItem = 5;
+        const int SettingsItems = 9;
+        const int BackItem = 8;
+        const int HintsItem = 7;
+        const int FlashesItem = 6;
+        const int ShakeItem = 5;
         const int InvertItem = 4;
 
         static readonly Color Idle = new Color(0.78f, 0.74f, 0.66f, 0.55f);
@@ -232,11 +234,11 @@ namespace TheLastBeacon.Presentation.UI
                 case Mode.Settings:
                     Navigate();
                     int side = Side();
-                    if (side != 0 && _selected <= InvertItem)
+                    if (side != 0 && _selected <= FlashesItem)
                     {
                         Adjust(side);
                     }
-                    else if (_input.ConfirmPressed && _selected == InvertItem)
+                    else if (_input.ConfirmPressed && _selected >= InvertItem && _selected <= FlashesItem)
                     {
                         Adjust(1);
                     }
@@ -347,8 +349,14 @@ namespace TheLastBeacon.Presentation.UI
                 case 3:
                     PlayerSettings.LookScale = Step(PlayerSettings.LookScale, side, 0.1f);
                     break;
-                default:
+                case InvertItem:
                     PlayerSettings.InvertY = !PlayerSettings.InvertY;
+                    break;
+                case ShakeItem:
+                    PlayerSettings.CameraShake = !PlayerSettings.CameraShake;
+                    break;
+                case FlashesItem:
+                    PlayerSettings.ScreenFlashes = !PlayerSettings.ScreenFlashes;
                     break;
             }
 
@@ -392,7 +400,9 @@ namespace TheLastBeacon.Presentation.UI
                 Slider("Music", Percent(PlayerSettings.MusicVolume)),
                 Slider("Effects", Percent(PlayerSettings.EffectsVolume)),
                 Slider("Mouse", PlayerSettings.LookScale.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)),
-                Slider("Invert Y", PlayerSettings.InvertY ? "On" : "Off"),
+                Slider("Invert Y", OnOff(PlayerSettings.InvertY)),
+                Slider("Camera shake", OnOff(PlayerSettings.CameraShake)),
+                Slider("Screen flashes", OnOff(PlayerSettings.ScreenFlashes)),
                 "Replay hints",
                 "Back"
             };
@@ -401,6 +411,11 @@ namespace TheLastBeacon.Presentation.UI
         static string Slider(string name, string value)
         {
             return name + "   <  " + value + "  >";
+        }
+
+        static string OnOff(bool value)
+        {
+            return value ? "On" : "Off";
         }
 
         static string Percent(float value)
@@ -471,12 +486,14 @@ namespace TheLastBeacon.Presentation.UI
         {
             _count = Mathf.Min(labels.Length, _items.Length);
             bool tall = _count > 3;
-            float top = tall ? 0.5f : 0.39f;
-            float step = tall ? 0.056f : 0.07f;
+            bool crowded = _count > 7;
+            float top = crowded ? 0.56f : (tall ? 0.5f : 0.39f);
+            float step = crowded ? 0.05f : (tall ? 0.056f : 0.07f);
+            int size = crowded ? 32 : (tall ? 34 : 40);
             for (int i = 0; i < _items.Length; i++)
             {
                 _items[i].text = i < _count ? labels[i] : string.Empty;
-                _items[i].fontSize = tall ? 34 : 40;
+                _items[i].fontSize = size;
                 RectTransform rect = _items[i].rectTransform;
                 rect.anchorMin = new Vector2(0f, top - ((i + 1) * step) + 0.005f);
                 rect.anchorMax = new Vector2(1f, top - (i * step));
