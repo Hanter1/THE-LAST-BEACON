@@ -386,6 +386,9 @@ namespace TheLastBeacon.Presentation.Composition
             {
                 music.AddLesser(minionBrains[i]);
             }
+            var swayBodies = new List<Transform> { playerObject.transform, enemy.transform };
+            swayBodies.AddRange(minionBodies);
+            FoliageSway.Create(root.transform, swayBodies);
             ArenaVitals.Create(root.transform, playerCombat);
             FlaskCounter.Create(root.transform, player.Flask);
             SoulCounter.Create(root.transform, player.Souls);

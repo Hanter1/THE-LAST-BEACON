@@ -13,7 +13,7 @@ namespace TheLastBeacon.Presentation.Audio
     /// <summary>
     /// Where a body brushes through plants on the island, read once from the dressed scene:
     /// the bushes under Thickets and the grass clumps under LowShore. Each plant is a flat
-    /// circle around its renderers. It only answers questions and changes nothing in the scene.
+    /// circle around its renderers. It only answers questions; <see cref="World.FoliageSway"/> moves them.
     /// </summary>
     public sealed class ShoreFoliage
     {
@@ -44,14 +44,7 @@ namespace TheLastBeacon.Presentation.Audio
             for (int i = 0; i < _plants.Count; i++)
             {
                 Plant plant = _plants[i];
-                if (plant.Kind <= found || Mathf.Abs(point.y - plant.Center.y) > HeightReach)
-                {
-                    continue;
-                }
-
-                float x = point.x - plant.Center.x;
-                float z = point.z - plant.Center.z;
-                if ((x * x) + (z * z) <= plant.RadiusSquared)
+                if (plant.Kind > found && Touches(plant, point))
                 {
                     found = plant.Kind;
                     if (found == FoliageKind.Bush)
@@ -62,6 +55,41 @@ namespace TheLastBeacon.Presentation.Audio
             }
 
             return found;
+        }
+
+        /// <summary>Fills <paramref name="into"/> with every plant the point stands in.</summary>
+        public void Touching(Vector3 point, List<int> into)
+        {
+            into.Clear();
+            for (int i = 0; i < _plants.Count; i++)
+            {
+                if (Touches(_plants[i], point))
+                {
+                    into.Add(i);
+                }
+            }
+        }
+
+        public Transform BodyOf(int plant)
+        {
+            return _plants[plant].Body;
+        }
+
+        public FoliageKind KindOf(int plant)
+        {
+            return _plants[plant].Kind;
+        }
+
+        static bool Touches(Plant plant, Vector3 point)
+        {
+            if (Mathf.Abs(point.y - plant.Center.y) > HeightReach)
+            {
+                return false;
+            }
+
+            float x = point.x - plant.Center.x;
+            float z = point.z - plant.Center.z;
+            return (x * x) + (z * z) <= plant.RadiusSquared;
         }
 
         void Add(string rootName, string prefix, FoliageKind kind, float reach)
@@ -92,18 +120,21 @@ namespace TheLastBeacon.Presentation.Audio
                 }
 
                 float radius = Mathf.Max(bounds.extents.x, bounds.extents.z) * reach;
-                _plants.Add(new Plant(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z), radius * radius, kind));
+                _plants.Add(new Plant(child, new Vector3(bounds.center.x, bounds.min.y, bounds.center.z), radius * radius, kind));
             }
         }
 
         readonly struct Plant
         {
-            public Plant(Vector3 center, float radiusSquared, FoliageKind kind)
+            public Plant(Transform body, Vector3 center, float radiusSquared, FoliageKind kind)
             {
+                Body = body;
                 Center = center;
                 RadiusSquared = radiusSquared;
                 Kind = kind;
             }
+
+            public Transform Body { get; }
 
             public Vector3 Center { get; }
 
