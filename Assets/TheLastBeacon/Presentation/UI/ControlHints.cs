@@ -25,7 +25,7 @@ namespace TheLastBeacon.Presentation.UI
         static readonly Step[] Steps =
         {
             new Step(new[] { "W A S D", "Shift", "Space" }, new[] { "move", "run", "jump" }, 12f, false),
-            new Step(new[] { "Left mouse", "Right mouse" }, new[] { "light attack", "heavy attack" }, 14f, false),
+            new Step(new[] { "Left mouse", "Right mouse", "R" }, new[] { "light attack", "heavy attack", "drink from flask" }, 14f, false),
             new Step(new[] { "Q", "Alt", "Middle mouse" }, new[] { "block", "dodge", "lock on" }, 16f, true)
         };
 

@@ -35,6 +35,11 @@ namespace TheLastBeacon.Application.Input
         bool InteractPressed { get; }
 
         /// <summary>
+        /// True on the frame the heal control goes down. R, a sip from the flask.
+        /// </summary>
+        bool HealPressed { get; }
+
+        /// <summary>
         /// True on the frame Escape goes down. Read even while suspended.
         /// </summary>
         bool PausePressed { get; }

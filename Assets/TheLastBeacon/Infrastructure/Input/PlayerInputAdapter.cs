@@ -8,7 +8,7 @@ namespace TheLastBeacon.Infrastructure.Input
     /// <summary>
     /// Reads <c>PlayerInputActions</c> from Resources. Bindings live in that asset:
     /// WASD, mouse delta, Space, both Shift keys, left mouse, right mouse, both Alt
-    /// keys, Q, E, the middle mouse button, Escape, Enter. This type is constructed only from <c>GameComposer</c>.
+    /// keys, Q, E, R, the middle mouse button, Escape, Enter. This type is constructed only from <c>GameComposer</c>.
     /// </summary>
     public sealed class PlayerInputAdapter : IPlayerInput, IDisposable
     {
@@ -27,6 +27,7 @@ namespace TheLastBeacon.Infrastructure.Input
         readonly InputAction _block;
         readonly InputAction _lockOn;
         readonly InputAction _interact;
+        readonly InputAction _heal;
         readonly InputAction _pause;
         readonly InputAction _confirm;
         bool _disposed;
@@ -52,6 +53,7 @@ namespace TheLastBeacon.Infrastructure.Input
             _block = _map.FindAction("Block", true);
             _lockOn = _map.FindAction("LockOn", true);
             _interact = _map.FindAction("Interact", true);
+            _heal = _map.FindAction("Heal", true);
             _pause = _map.FindAction("Pause", true);
             _confirm = _map.FindAction("Confirm", true);
             _map.Enable();
@@ -107,6 +109,11 @@ namespace TheLastBeacon.Infrastructure.Input
         public bool InteractPressed
         {
             get { return !Suspended && WasPressed(_interact); }
+        }
+
+        public bool HealPressed
+        {
+            get { return !Suspended && WasPressed(_heal); }
         }
 
         public bool PausePressed
