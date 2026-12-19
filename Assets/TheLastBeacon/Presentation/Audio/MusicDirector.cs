@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Domain.Enemy;
 using TheLastBeacon.Presentation.Enemy;
@@ -8,23 +9,34 @@ namespace TheLastBeacon.Presentation.Audio
 {
     /// <summary>
     /// Sparse exploration music with silences between plays, ducked under a combat layer
-    /// while the enemy hunts or fights the player. It reads the enemy mode and never
-    /// changes it. Both layers are 2D and fade; nothing starts or stops abruptly.
+    /// while the enemy hunts or fights the player. Lesser foes bring the same layer in
+    /// quieter. It reads enemy modes and never changes them. Both layers are 2D and fade;
+    /// nothing starts or stops abruptly.
     /// </summary>
     public sealed class MusicDirector : MonoBehaviour
     {
         const float ExploreVolume = 0.32f;
         const float ExploreDucked = 0.08f;
         const float CombatVolume = 0.42f;
+        const float SkirmishVolume = 0.3f;
         const float CombatHold = 3f;
 
+        readonly List<EnemyBrain> _lesser = new List<EnemyBrain>();
         EnemyBrain _enemy;
+        EnemyBrain _skirmishFoe;
         CombatActor _player;
         AudioSource _explore;
         AudioSource _combat;
         float _nextExplore;
         float _lastEngaged = float.NegativeInfinity;
+        float _lastSkirmish = float.NegativeInfinity;
+        bool _foeFell;
         bool _ready;
+
+        public void AddLesser(EnemyBrain brain)
+        {
+            _lesser.Add(brain ?? throw new ArgumentNullException(nameof(brain)));
+        }
 
         public void Initialize(EnemyBrain enemy, CombatActor player)
         {
@@ -48,23 +60,47 @@ namespace TheLastBeacon.Presentation.Audio
                 _lastEngaged = Time.time;
             }
 
+            for (int i = 0; i < _lesser.Count; i++)
+            {
+                if (EnemyEngagement.IsEngaged(_lesser[i]))
+                {
+                    _lastSkirmish = Time.time;
+                    _skirmishFoe = _lesser[i];
+                }
+            }
+
+            if (_skirmishFoe != null && _skirmishFoe.Mode == EnemyMode.Dead)
+            {
+                _lastSkirmish = float.NegativeInfinity;
+                _skirmishFoe = null;
+                _foeFell = true;
+            }
+
             bool enemyDown = _enemy.Mode == EnemyMode.Dead;
-            bool fighting = !enemyDown && Time.time - _lastEngaged < CombatHold;
+            bool bossFight = !enemyDown && Time.time - _lastEngaged < CombatHold;
+            bool skirmish = Time.time - _lastSkirmish < CombatHold;
+            bool fighting = bossFight || skirmish;
             bool dead = _player.IsDead;
 
             if (_combat.clip != null)
             {
-                float combatTarget = fighting && !dead ? CombatVolume : 0f;
-                if (combatTarget > 0f && !_combat.isPlaying)
+                float combatTarget = dead ? 0f : (bossFight ? CombatVolume : (skirmish ? SkirmishVolume : 0f));
+                if (combatTarget > 0f)
                 {
-                    _combat.volume = 0f;
-                    _combat.Play();
+                    _foeFell = false;
+                    if (!_combat.isPlaying)
+                    {
+                        _combat.volume = 0f;
+                        _combat.Play();
+                    }
                 }
 
-                Fade(_combat, combatTarget, combatTarget > 0f ? 0.7f : (enemyDown ? 0.6f : 0.25f));
+                bool cut = _foeFell || (enemyDown && !skirmish);
+                Fade(_combat, combatTarget, combatTarget > 0f ? 0.7f : (cut ? 0.6f : 0.25f));
                 if (_combat.isPlaying && combatTarget == 0f && _combat.volume < 0.005f)
                 {
                     _combat.Stop();
+                    _foeFell = false;
                 }
             }
 
