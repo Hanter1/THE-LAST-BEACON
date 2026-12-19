@@ -17,6 +17,7 @@ namespace TheLastBeacon.Presentation.World
         const string FlaskKey = "TheLastBeacon.Save.FlaskCharges";
         const string BonfireKey = "TheLastBeacon.Save.Bonfire";
         const string VigorKey = "TheLastBeacon.Save.Vigor";
+        const string EnduranceKey = "TheLastBeacon.Save.Endurance";
         const string StainKey = "TheLastBeacon.Save.Stain";
         const string StainXKey = "TheLastBeacon.Save.StainX";
         const string StainYKey = "TheLastBeacon.Save.StainY";
@@ -31,6 +32,7 @@ namespace TheLastBeacon.Presentation.World
         int _writtenFlask = -1;
         int _writtenBonfire = -1;
         int _writtenVigor = -1;
+        int _writtenEndurance = -1;
         int _writtenStain = -1;
         int _writtenStainsLeft = -1;
 
@@ -59,6 +61,11 @@ namespace TheLastBeacon.Presentation.World
         public static int SavedVigor
         {
             get { return Mathf.Clamp(PlayerPrefs.GetInt(VigorKey, 0), 0, SoulLevel.MaxLevel); }
+        }
+
+        public static int SavedEndurance
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt(EnduranceKey, 0), 0, SoulLevel.MaxLevel); }
         }
 
         public static int SavedStain
@@ -121,6 +128,7 @@ namespace TheLastBeacon.Presentation.World
             }
 
             _player.Level.RestoreVigor(SavedVigor, _player.Combat);
+            _player.Level.RestoreEndurance(SavedEndurance, _player.Combat);
 
             int bonfire = SavedBonfire;
             if (bonfire > 0 && BonfireMarker.Find(bonfire) != null)
@@ -158,6 +166,7 @@ namespace TheLastBeacon.Presentation.World
             PlayerPrefs.DeleteKey(FlaskKey);
             PlayerPrefs.DeleteKey(BonfireKey);
             PlayerPrefs.DeleteKey(VigorKey);
+            PlayerPrefs.DeleteKey(EnduranceKey);
             PlayerPrefs.DeleteKey(StainKey);
             PlayerPrefs.DeleteKey(StainXKey);
             PlayerPrefs.DeleteKey(StainYKey);
@@ -178,6 +187,7 @@ namespace TheLastBeacon.Presentation.World
                     || _player.Flask.MaxCharges != _writtenFlask
                     || _site.BonfireId != _writtenBonfire
                     || _player.Level.Vigor != _writtenVigor
+                    || _player.Level.Endurance != _writtenEndurance
                     || Stain() != _writtenStain
                     || _player.Souls.StainsLeft != _writtenStainsLeft))
             {
@@ -204,12 +214,14 @@ namespace TheLastBeacon.Presentation.World
             _writtenFlask = _player.Flask.MaxCharges;
             _writtenBonfire = _site.BonfireId;
             _writtenVigor = _player.Level.Vigor;
+            _writtenEndurance = _player.Level.Endurance;
             _writtenStain = Stain();
             _writtenStainsLeft = _player.Souls.StainsLeft;
             PlayerPrefs.SetInt(SoulsKey, _writtenSouls);
             PlayerPrefs.SetInt(FlaskKey, _writtenFlask);
             PlayerPrefs.SetInt(BonfireKey, _writtenBonfire);
             PlayerPrefs.SetInt(VigorKey, _writtenVigor);
+            PlayerPrefs.SetInt(EnduranceKey, _writtenEndurance);
             if (_writtenStain > 0)
             {
                 Vector3 point = _harvest.DeathPoint;

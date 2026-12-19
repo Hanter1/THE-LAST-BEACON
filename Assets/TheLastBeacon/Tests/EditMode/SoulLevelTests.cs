@@ -68,5 +68,37 @@ namespace TheLastBeacon.EditModeTests
             Assert.AreEqual(130f, actor.Health.Current);
             Assert.AreEqual(500, level.Price);
         }
+
+        [Test]
+        public void BuyingEndurance_LiftsStamina_AndSharesThePriceWithVigor()
+        {
+            var actor = new CombatActor(1, CombatTuning.CreateDefault());
+            var level = new SoulLevel();
+            var purse = new SoulPurse();
+            purse.Gain(1000);
+            Assert.IsTrue(level.TryBuyVigor(purse, actor));
+            Assert.IsTrue(level.TryBuyEndurance(purse, actor));
+            Assert.AreEqual(500, purse.Carried);
+            Assert.AreEqual(2, level.Level);
+            Assert.AreEqual(1, level.Endurance);
+            Assert.AreEqual(110f, actor.Stamina.Maximum);
+            Assert.AreEqual(110f, actor.Stamina.Current);
+            Assert.AreEqual(110f, actor.Health.Maximum);
+            Assert.AreEqual(400, level.Price);
+        }
+
+        [Test]
+        public void RestoringBothStats_IsFree_AndARestFillsTheRaisedStamina()
+        {
+            var actor = new CombatActor(1, CombatTuning.CreateDefault());
+            var level = new SoulLevel();
+            level.RestoreVigor(2, actor);
+            level.RestoreEndurance(3, actor);
+            Assert.AreEqual(5, level.Level);
+            Assert.AreEqual(130f, actor.Stamina.Maximum);
+            Assert.IsTrue(actor.Stamina.TrySpend(60f));
+            actor.RestoreVitals();
+            Assert.AreEqual(130f, actor.Stamina.Current);
+        }
     }
 }

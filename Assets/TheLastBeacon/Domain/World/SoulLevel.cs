@@ -5,7 +5,7 @@ namespace TheLastBeacon.Domain.World
 {
     /// <summary>
     /// Levels bought with souls at a bonfire. The price follows the overall level, whichever
-    /// stat a level goes into. Vigor is the only stat for now: each point lifts maximum health.
+    /// stat a level goes into. Vigor lifts maximum health; endurance lifts maximum stamina.
     /// </summary>
     public sealed class SoulLevel
     {
@@ -13,10 +13,13 @@ namespace TheLastBeacon.Domain.World
         public const int BasePrice = 200;
         public const int PriceStep = 100;
         public const float HealthPerVigor = 10f;
+        public const float StaminaPerEndurance = 10f;
 
         public int Level { get; private set; }
 
         public int Vigor { get; private set; }
+
+        public int Endurance { get; private set; }
 
         public bool IsMaxed
         {
@@ -29,6 +32,28 @@ namespace TheLastBeacon.Domain.World
         }
 
         public bool TryBuyVigor(SoulPurse purse, CombatActor actor)
+        {
+            return TryBuy(purse, actor, AddVigor);
+        }
+
+        public bool TryBuyEndurance(SoulPurse purse, CombatActor actor)
+        {
+            return TryBuy(purse, actor, AddEndurance);
+        }
+
+        /// <summary>Puts back vigor kept from an earlier run, without spending souls.</summary>
+        public void RestoreVigor(int vigor, CombatActor actor)
+        {
+            Restore(vigor, actor, () => Vigor, AddVigor);
+        }
+
+        /// <summary>Puts back endurance kept from an earlier run, without spending souls.</summary>
+        public void RestoreEndurance(int endurance, CombatActor actor)
+        {
+            Restore(endurance, actor, () => Endurance, AddEndurance);
+        }
+
+        bool TryBuy(SoulPurse purse, CombatActor actor, Action<CombatActor> add)
         {
             if (purse == null)
             {
@@ -45,21 +70,20 @@ namespace TheLastBeacon.Domain.World
                 return false;
             }
 
-            AddVigor(actor);
+            add(actor);
             return true;
         }
 
-        /// <summary>Puts back vigor kept from an earlier run, without spending souls.</summary>
-        public void RestoreVigor(int vigor, CombatActor actor)
+        void Restore(int points, CombatActor actor, Func<int> current, Action<CombatActor> add)
         {
             if (actor == null)
             {
                 throw new ArgumentNullException(nameof(actor));
             }
 
-            while (Vigor < vigor && !IsMaxed)
+            while (current() < points && !IsMaxed)
             {
-                AddVigor(actor);
+                add(actor);
             }
         }
 
@@ -68,6 +92,13 @@ namespace TheLastBeacon.Domain.World
             Vigor += 1;
             Level += 1;
             actor.Health.Raise(HealthPerVigor);
+        }
+
+        void AddEndurance(CombatActor actor)
+        {
+            Endurance += 1;
+            Level += 1;
+            actor.Stamina.Raise(StaminaPerEndurance);
         }
     }
 }

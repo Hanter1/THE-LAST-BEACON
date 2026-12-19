@@ -62,11 +62,20 @@ namespace TheLastBeacon.Presentation.UI
 
             var view = canvasObject.AddComponent<PlayerVitalsView>();
             view.Initialize(player, health[1], health[0], stamina[1], stamina[0]);
-            view.BindHealthLength(
-                new[] { health[2].rectTransform, health[3].rectTransform, health[0].rectTransform, health[1].rectTransform },
-                HealthWidth,
-                player.Health.Maximum);
+            view.BindHealthLength(Parts(health), HealthWidth);
+            view.BindStaminaLength(Parts(stamina), StaminaWidth);
             return view;
+        }
+
+        static RectTransform[] Parts(Image[] bar)
+        {
+            var parts = new RectTransform[bar.Length];
+            for (int i = 0; i < bar.Length; i++)
+            {
+                parts[i] = bar[i].rectTransform;
+            }
+
+            return parts;
         }
 
         static Image[] CreateBar(

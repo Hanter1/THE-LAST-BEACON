@@ -22,7 +22,7 @@ namespace TheLastBeacon.Domain.Combat
 
         public float Current { get; private set; }
 
-        public float Maximum { get; }
+        public float Maximum { get; private set; }
 
         public float RegenPerSecond { get; }
 
@@ -54,6 +54,14 @@ namespace TheLastBeacon.Domain.Combat
         {
             Current = Maximum;
             _regenDelayRemaining = 0f;
+        }
+
+        /// <summary>Lifts the maximum; the pool gains the same amount now.</summary>
+        internal void Raise(float amount)
+        {
+            CombatNumbers.RequirePositive(amount, nameof(amount));
+            Maximum += amount;
+            Current += amount;
         }
 
         internal void Tick(float deltaTime)
