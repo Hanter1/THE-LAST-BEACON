@@ -12,12 +12,18 @@ namespace TheLastBeacon.Presentation.World
     /// The lighthouse stays dark while the guard holds the shore. Once he has fallen, the
     /// interact button at the foot of the tower kindles it: the lantern, windows and light
     /// swell back and the beam returns over the sea. Glow is switched per renderer, so the
-    /// shared materials are never edited.
+    /// shared materials are never edited. While the tower waits to be kindled, a breathing
+    /// ember glow, rising sparks and a low hum at the door call the player to it.
     /// </summary>
     public sealed class BeaconKindling : MonoBehaviour
     {
         public const float Range = 3.2f;
         const float KindleSeconds = 3.5f;
+        const float CallFadeSeconds = 1.5f;
+        const float CallBreathSeconds = 4f;
+        const float CallLightPeak = 4.5f;
+        const float CallVolume = 0.6f;
+        static readonly Color CallColor = new Color(1f, 0.58f, 0.22f);
         const string ColdLine = "The beacon lies cold";
         const string KindleLine = "E  Kindle the beacon";
 
@@ -38,6 +44,9 @@ namespace TheLastBeacon.Presentation.World
         AudioSource _audio;
         MaterialPropertyBlock _block;
         float _kindleAt = -1f;
+        Light _callLight;
+        ParticleSystem _callSparks;
+        AudioSource _callHum;
 
         /// <summary>Raised when the player kindles the beacon, not when a save lights it.</summary>
         public event Action Kindled;
@@ -48,6 +57,9 @@ namespace TheLastBeacon.Presentation.World
 
         /// <summary>0 while dark, 1 once fully lit.</summary>
         public float Glow { get; private set; }
+
+        /// <summary>0 while the door is silent, 1 while it fully calls the player.</summary>
+        public float Call { get; private set; }
 
         public string Prompt
         {
@@ -83,6 +95,7 @@ namespace TheLastBeacon.Presentation.World
             beacon._audio.clip = Resources.Load<AudioClip>("WorldAudio/BeaconKindle");
             beacon._audio.playOnAwake = false;
             beacon._audio.spatialBlend = 0f;
+            beacon.BuildCall();
             beacon.Apply(0f);
             return beacon;
         }
@@ -128,6 +141,7 @@ namespace TheLastBeacon.Presentation.World
             }
 
             _prompt.SetMessage(IsNear && !IsLit ? (fallen ? KindleLine : ColdLine) : string.Empty);
+            UpdateCall(fallen && !IsLit);
             if (_kindleAt >= 0f)
             {
                 float t = (Time.time - _kindleAt) / KindleSeconds;
@@ -150,6 +164,107 @@ namespace TheLastBeacon.Presentation.World
             float vertical = Mathf.Abs(delta.y);
             delta.y = 0f;
             return delta.magnitude <= Range && vertical <= Range;
+        }
+
+        void UpdateCall(bool calling)
+        {
+            Call = Mathf.MoveTowards(Call, calling ? 1f : 0f, Time.deltaTime / CallFadeSeconds);
+            float breath = 0.55f + (0.45f * Mathf.Sin(Time.time * (2f * Mathf.PI / CallBreathSeconds)));
+            _callLight.intensity = CallLightPeak * Call * breath;
+            _callLight.enabled = Call > 0.001f;
+            if (_callSparks != null)
+            {
+                ParticleSystem.EmissionModule emission = _callSparks.emission;
+                emission.rateOverTime = 22f * Call;
+            }
+
+            if (_callHum.clip != null)
+            {
+                _callHum.volume = CallVolume * SoundMix.Effects * Call;
+                if (Call > 0.001f && !_callHum.isPlaying)
+                {
+                    _callHum.Play();
+                }
+                else if (Call <= 0.001f && _callHum.isPlaying)
+                {
+                    _callHum.Stop();
+                }
+            }
+        }
+
+        void BuildCall()
+        {
+            var host = new GameObject("BeaconCall");
+            host.transform.SetParent(transform, false);
+            host.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+            _callLight = host.AddComponent<Light>();
+            _callLight.type = LightType.Point;
+            _callLight.color = CallColor;
+            _callLight.range = 8f;
+            _callLight.shadows = LightShadows.None;
+            _callLight.enabled = false;
+
+            _callHum = host.AddComponent<AudioSource>();
+            _callHum.clip = Resources.Load<AudioClip>("WorldAudio/BeaconCall");
+            _callHum.loop = true;
+            _callHum.playOnAwake = false;
+            _callHum.spatialBlend = 1f;
+            _callHum.rolloffMode = AudioRolloffMode.Linear;
+            _callHum.minDistance = 2f;
+            _callHum.maxDistance = 24f;
+            _callHum.dopplerLevel = 0f;
+            _callHum.volume = 0f;
+
+            Material spark = Resources.Load<Material>("HitFX/HitSpark");
+            if (spark != null)
+            {
+                _callSparks = Sparks(transform, spark);
+            }
+        }
+
+        static ParticleSystem Sparks(Transform parent, Material material)
+        {
+            var host = new GameObject("BeaconCallSparks");
+            host.transform.SetParent(parent, false);
+            host.transform.localPosition = new Vector3(0f, 0.2f, 0f);
+            var system = host.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule main = system.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.maxParticles = 120;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 3.5f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.3f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.14f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.8f, 0.45f), CallColor);
+            main.gravityModifier = -0.05f;
+            ParticleSystem.EmissionModule emission = system.emission;
+            emission.enabled = true;
+            emission.rateOverTime = 0f;
+            ParticleSystem.ShapeModule shape = system.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 8f;
+            shape.radius = 0.5f;
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+            ParticleSystem.NoiseModule noise = system.noise;
+            noise.enabled = true;
+            noise.strength = 0.35f;
+            noise.frequency = 0.8f;
+            ParticleSystem.ColorOverLifetimeModule color = system.colorOverLifetime;
+            color.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(new Color(1f, 0.9f, 0.6f), 0f), new GradientColorKey(new Color(1f, 0.4f, 0.1f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) });
+            color.color = gradient;
+            var renderer = host.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            system.Play();
+            return system;
         }
 
         void Gather(Transform lighthouse)
