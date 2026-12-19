@@ -320,6 +320,7 @@ namespace TheLastBeacon.Presentation.Composition
             DeathMood.Create(root.transform, playerCombat);
             VictoryMood.Create(root.transform, playerCombat, enemyCombat);
             HitFeel.Create(root.transform, playerCombat, enemyCombat);
+            LowHealthMood.Create(root.transform, playerCombat);
             BossHealthBar.Create(root.transform, enemyCombat, enemyBrain, "Fallen Guard");
             LockOnMarker.Create(root.transform, lockOn);
             GameMenus menus = GameMenus.Create(root.transform, session.PlayerInput, playerCombat, rig, showTitle);
