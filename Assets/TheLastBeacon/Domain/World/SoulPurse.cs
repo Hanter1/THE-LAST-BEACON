@@ -59,6 +59,19 @@ namespace TheLastBeacon.Domain.World
             return lost;
         }
 
+        /// <summary>Puts back a stain kept from an earlier run; the carried souls are untouched.</summary>
+        public void RestoreStain(int amount)
+        {
+            if (amount <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "A stain must hold souls.");
+            }
+
+            HasStain = true;
+            StainAmount = amount;
+            StainsLeft += 1;
+        }
+
         public int Recover()
         {
             if (!HasStain)

@@ -6,24 +6,31 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.World
 {
     /// <summary>
-    /// Keeps the carried souls, the flask's charges and the lit bonfire in PlayerPrefs between
-    /// runs. It stays idle until the title chooses Continue or New game, then writes on every
-    /// change and on quit. Continue puts the player at the lit bonfire. A stain is not kept:
-    /// quitting before reaching it loses it.
+    /// Keeps the carried souls, the flask's charges, the lit bonfire and the stain of lost souls
+    /// in PlayerPrefs between runs. It stays idle until the title chooses Continue or New game,
+    /// then writes on every change and on quit. Continue puts the player at the lit bonfire and
+    /// the stain back where the body fell.
     /// </summary>
     public sealed class ProgressKeeper : MonoBehaviour
     {
         const string SoulsKey = "TheLastBeacon.Save.Souls";
         const string FlaskKey = "TheLastBeacon.Save.FlaskCharges";
         const string BonfireKey = "TheLastBeacon.Save.Bonfire";
+        const string StainKey = "TheLastBeacon.Save.Stain";
+        const string StainXKey = "TheLastBeacon.Save.StainX";
+        const string StainYKey = "TheLastBeacon.Save.StainY";
+        const string StainZKey = "TheLastBeacon.Save.StainZ";
 
         ThirdPersonPlayer _player;
         RespawnSite _site;
         Transform _entrance;
         BonfireInteraction _bonfire;
+        SoulHarvest _harvest;
         int _writtenSouls = -1;
         int _writtenFlask = -1;
         int _writtenBonfire = -1;
+        int _writtenStain = -1;
+        int _writtenStainsLeft = -1;
 
         public bool IsActive { get; private set; }
 
@@ -47,12 +54,29 @@ namespace TheLastBeacon.Presentation.World
             get { return Mathf.Max(0, PlayerPrefs.GetInt(BonfireKey, 0)); }
         }
 
+        public static int SavedStain
+        {
+            get { return Mathf.Max(0, PlayerPrefs.GetInt(StainKey, 0)); }
+        }
+
+        public static Vector3 SavedStainPoint
+        {
+            get
+            {
+                return new Vector3(
+                    PlayerPrefs.GetFloat(StainXKey, 0f),
+                    PlayerPrefs.GetFloat(StainYKey, 0f),
+                    PlayerPrefs.GetFloat(StainZKey, 0f));
+            }
+        }
+
         public static ProgressKeeper Create(
             Transform parent,
             ThirdPersonPlayer player,
             RespawnSite site,
             Transform entrance,
-            BonfireInteraction bonfire)
+            BonfireInteraction bonfire,
+            SoulHarvest harvest)
         {
             if (parent == null)
             {
@@ -66,6 +90,7 @@ namespace TheLastBeacon.Presentation.World
             keeper._site = site ?? throw new ArgumentNullException(nameof(site));
             keeper._entrance = entrance;
             keeper._bonfire = bonfire;
+            keeper._harvest = harvest ?? throw new ArgumentNullException(nameof(harvest));
             return keeper;
         }
 
@@ -104,6 +129,12 @@ namespace TheLastBeacon.Presentation.World
                 }
             }
 
+            int stain = SavedStain;
+            if (stain > 0 && !_player.Souls.HasStain)
+            {
+                _harvest.RestoreStain(stain, SavedStainPoint);
+            }
+
             Activate();
         }
 
@@ -117,6 +148,10 @@ namespace TheLastBeacon.Presentation.World
             PlayerPrefs.DeleteKey(SoulsKey);
             PlayerPrefs.DeleteKey(FlaskKey);
             PlayerPrefs.DeleteKey(BonfireKey);
+            PlayerPrefs.DeleteKey(StainKey);
+            PlayerPrefs.DeleteKey(StainXKey);
+            PlayerPrefs.DeleteKey(StainYKey);
+            PlayerPrefs.DeleteKey(StainZKey);
             Activate();
         }
 
@@ -131,7 +166,9 @@ namespace TheLastBeacon.Presentation.World
             if (IsActive
                 && (_player.Souls.Carried != _writtenSouls
                     || _player.Flask.MaxCharges != _writtenFlask
-                    || _site.BonfireId != _writtenBonfire))
+                    || _site.BonfireId != _writtenBonfire
+                    || Stain() != _writtenStain
+                    || _player.Souls.StainsLeft != _writtenStainsLeft))
             {
                 Write();
             }
@@ -145,14 +182,37 @@ namespace TheLastBeacon.Presentation.World
             }
         }
 
+        int Stain()
+        {
+            return _player.Souls.HasStain ? _player.Souls.StainAmount : 0;
+        }
+
         void Write()
         {
             _writtenSouls = _player.Souls.Carried;
             _writtenFlask = _player.Flask.MaxCharges;
             _writtenBonfire = _site.BonfireId;
+            _writtenStain = Stain();
+            _writtenStainsLeft = _player.Souls.StainsLeft;
             PlayerPrefs.SetInt(SoulsKey, _writtenSouls);
             PlayerPrefs.SetInt(FlaskKey, _writtenFlask);
             PlayerPrefs.SetInt(BonfireKey, _writtenBonfire);
+            if (_writtenStain > 0)
+            {
+                Vector3 point = _harvest.DeathPoint;
+                PlayerPrefs.SetInt(StainKey, _writtenStain);
+                PlayerPrefs.SetFloat(StainXKey, point.x);
+                PlayerPrefs.SetFloat(StainYKey, point.y);
+                PlayerPrefs.SetFloat(StainZKey, point.z);
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey(StainKey);
+                PlayerPrefs.DeleteKey(StainXKey);
+                PlayerPrefs.DeleteKey(StainYKey);
+                PlayerPrefs.DeleteKey(StainZKey);
+            }
+
             PlayerPrefs.Save();
         }
     }

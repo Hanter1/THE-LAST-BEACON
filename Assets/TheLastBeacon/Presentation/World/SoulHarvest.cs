@@ -58,6 +58,18 @@ namespace TheLastBeacon.Presentation.World
             get { return _stain.activeSelf; }
         }
 
+        /// <summary>Where the body fell for the current stain.</summary>
+        public Vector3 DeathPoint
+        {
+            get { return _deathPoint; }
+        }
+
+        public void RestoreStain(int amount, Vector3 deathPoint)
+        {
+            _deathPoint = deathPoint;
+            _purse.RestoreStain(amount);
+        }
+
         public static SoulHarvest Create(
             Transform parent,
             ThirdPersonPlayer player,

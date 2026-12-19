@@ -66,5 +66,20 @@ namespace TheLastBeacon.EditModeTests
             Assert.AreEqual(0, purse.StainAmount);
             Assert.AreEqual(1, purse.StainsLeft);
         }
+
+        [Test]
+        public void RestoreStain_PutsBackAKeptStainThatCanBeRecovered()
+        {
+            var purse = new SoulPurse();
+            purse.Gain(40);
+            purse.RestoreStain(300);
+            Assert.AreEqual(40, purse.Carried);
+            Assert.IsTrue(purse.HasStain);
+            Assert.AreEqual(300, purse.StainAmount);
+            Assert.AreEqual(1, purse.StainsLeft);
+            Assert.AreEqual(300, purse.Recover());
+            Assert.AreEqual(340, purse.Carried);
+            Assert.Throws<ArgumentOutOfRangeException>(() => purse.RestoreStain(0));
+        }
     }
 }

@@ -429,7 +429,8 @@ namespace TheLastBeacon.Presentation.Composition
                     player,
                     respawn,
                     authoredLevel ? blockout.PlayerSpawn : null,
-                    interaction));
+                    interaction,
+                    harvest));
             }
 
             GameObject createdCamera = EnsureMainCamera();
