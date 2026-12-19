@@ -9,8 +9,8 @@ namespace TheLastBeacon.Presentation.UI
 {
     /// <summary>
     /// Close to death: a heartbeat that quickens and grows louder as health falls, and dark
-    /// red edges that throb with each beat. It eases away on healing or death and only reads
-    /// the player.
+    /// red edges that throb with each beat, or hold steady when screen flashes are off.
+    /// It eases away on healing or death and only reads the player.
     /// </summary>
     public sealed class LowHealthMood : MonoBehaviour
     {
@@ -87,7 +87,7 @@ namespace TheLastBeacon.Presentation.UI
         void Beat()
         {
             _untilBeat = Mathf.Lerp(SlowBeat, FastBeat, _danger);
-            _throb = 1f;
+            _throb = PlayerSettings.ScreenFlashes ? 1f : 0f;
             if (_heart.clip != null)
             {
                 _heart.PlayOneShot(_heart.clip, Mathf.Lerp(QuietBeat, LoudBeat, _danger) * SoundMix.Effects);

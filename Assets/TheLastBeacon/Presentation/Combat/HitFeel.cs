@@ -118,11 +118,19 @@ namespace TheLastBeacon.Presentation.Combat
 
             float share = _player.Health.Maximum > 0f ? Mathf.Clamp01(hit.HealthLost / _player.Health.Maximum) : 0f;
             Jolt(HurtShake + (HurtShakePerHealth * share));
-            _flash = Mathf.Max(_flash, Mathf.Lerp(0.75f, 1f, share * 2f));
+            if (PlayerSettings.ScreenFlashes)
+            {
+                _flash = Mathf.Max(_flash, Mathf.Lerp(0.75f, 1f, share * 2f));
+            }
         }
 
         void Jolt(float strength)
         {
+            if (!PlayerSettings.CameraShake)
+            {
+                return;
+            }
+
             Vector2 side = UnityEngine.Random.insideUnitCircle * 0.5f;
             _impulse.GenerateImpulseWithVelocity(new Vector3(side.x, -1f + side.y, 0f).normalized * strength);
         }
