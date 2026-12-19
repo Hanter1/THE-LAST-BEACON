@@ -28,6 +28,22 @@ namespace TheLastBeacon.Domain.World
             Carried += amount;
         }
 
+        public bool TrySpend(int amount)
+        {
+            if (amount <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "Souls spent must be positive.");
+            }
+
+            if (Carried < amount)
+            {
+                return false;
+            }
+
+            Carried -= amount;
+            return true;
+        }
+
         /// <summary>Returns the souls of an older stain this death wiped out.</summary>
         public int Drop()
         {

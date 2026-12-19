@@ -45,13 +45,8 @@ namespace TheLastBeacon.Presentation.UI
 
             var counter = canvasObject.AddComponent<FlaskCounter>();
             counter._flask = flask ?? throw new ArgumentNullException(nameof(flask));
-            counter._pips = new Image[flask.MaxCharges];
-            for (int i = 0; i < flask.MaxCharges; i++)
-            {
-                Pip(canvasObject.transform, Left + (i * Gap), Size + 5f, new Color(0f, 0f, 0f, 0.7f));
-                counter._pips[i] = Pip(canvasObject.transform, Left + (i * Gap), Size, FullColor);
-            }
-
+            counter._pips = new Image[0];
+            counter.EnsurePips();
             counter._shown = flask.Charges;
             counter.Paint();
             return counter;
@@ -59,6 +54,12 @@ namespace TheLastBeacon.Presentation.UI
 
         void Update()
         {
+            if (_pips.Length != _flask.MaxCharges)
+            {
+                EnsurePips();
+                Paint();
+            }
+
             int charges = _flask.Charges;
             if (charges < _shown)
             {
@@ -88,6 +89,25 @@ namespace TheLastBeacon.Presentation.UI
                     pip.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.6f, 1f, t);
                 }
             }
+        }
+
+        void EnsurePips()
+        {
+            int count = _flask.MaxCharges;
+            if (count <= _pips.Length)
+            {
+                return;
+            }
+
+            var pips = new Image[count];
+            Array.Copy(_pips, pips, _pips.Length);
+            for (int i = _pips.Length; i < count; i++)
+            {
+                Pip(transform, Left + (i * Gap), Size + 5f, new Color(0f, 0f, 0f, 0.7f));
+                pips[i] = Pip(transform, Left + (i * Gap), Size, FullColor);
+            }
+
+            _pips = pips;
         }
 
         void Paint()

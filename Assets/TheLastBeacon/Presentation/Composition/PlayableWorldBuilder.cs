@@ -352,6 +352,14 @@ namespace TheLastBeacon.Presentation.Composition
                     BonfireInteraction interaction = marker.gameObject.AddComponent<BonfireInteraction>();
                     interaction.Bind(player, session.PlayerInput, respawn, prompt);
                     interaction.BindTitles(screens);
+                    BonfireMenu bonfireMenu = BonfireMenu.Create(
+                        root.transform,
+                        session.PlayerInput,
+                        player.Souls,
+                        player.Flask,
+                        new FlaskStrengthening(player.Flask.MaxCharges));
+                    interaction.BindMenu(bonfireMenu);
+                    menus.BindBonfire(bonfireMenu);
                 }
             }
 
