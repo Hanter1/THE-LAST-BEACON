@@ -19,6 +19,8 @@ namespace TheLastBeacon.Presentation.Composition
     {
         public const int PlayerCombatId = 1;
         public const int EnemyCombatId = 2;
+        public const int FirstMinionId = 3;
+        public const int MinionCount = 3;
 
         public static GameSession Compose()
         {
@@ -53,6 +55,23 @@ namespace TheLastBeacon.Presentation.Composition
             var enemyCombat = new CombatActor(EnemyCombatId, enemyCombatTuning);
             var enemyBrain = new EnemyBrain(enemyCombat, enemyPerception);
 
+            var minionTuning = CombatTuning.CreateMinion();
+            var minionPerception = EnemyTuning.CreateMinion();
+            if (minionPerception.AttackStaminaCost != minionTuning.LightAttack.StaminaCost
+                || minionPerception.HeavyStaminaCost != minionTuning.HeavyAttack.StaminaCost)
+            {
+                throw new InvalidOperationException(
+                    "Minion perception stamina costs do not match the minion swings.");
+            }
+
+            var minionCombats = new CombatActor[MinionCount];
+            var minionBrains = new EnemyBrain[MinionCount];
+            for (int i = 0; i < MinionCount; i++)
+            {
+                minionCombats[i] = new CombatActor(FirstMinionId + i, minionTuning);
+                minionBrains[i] = new EnemyBrain(minionCombats[i], minionPerception);
+            }
+
             var playerMotion = new CombatMotionSettings();
             var enemyHits = new CombatMotionSettings(0f, 0.65f, 0.9f, 1f);
             return PlayableWorldBuilder.Build(
@@ -66,6 +85,8 @@ namespace TheLastBeacon.Presentation.Composition
                 enemyPerception,
                 new RespawnSite(),
                 new EncounterRoster(),
+                minionCombats,
+                minionBrains,
                 showTitle);
         }
     }

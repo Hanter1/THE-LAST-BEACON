@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TheLastBeacon.Application.Input;
 using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Domain.World;
@@ -9,21 +10,29 @@ using UnityEngine;
 namespace TheLastBeacon.Presentation.World
 {
     /// <summary>
-    /// Feeds the player's purse: a fallen enemy pays out, a combat death leaves the purse
-    /// as a pale glowing stain where the body fell, and standing at that stain with the
+    /// Feeds the player's purse: each fallen enemy pays its bounty, a combat death leaves the
+    /// purse as a pale glowing stain where the body fell, and standing at that stain with the
     /// interact button takes it back. Falls are not deaths and leave nothing.
     /// </summary>
     public sealed class SoulHarvest : MonoBehaviour
     {
-        public const int EnemyReward = 250;
+        public const int GuardReward = 250;
+        public const int MinionReward = 50;
         public const float Range = 1.8f;
         const float MessageSeconds = 2f;
         const float FlareSeconds = 1.2f;
 
         static readonly Color StainColor = new Color(0.62f, 0.95f, 0.85f, 1f);
 
+        sealed class Bounty
+        {
+            public CombatActor Actor;
+            public int Reward;
+            public bool WasDead;
+        }
+
+        readonly List<Bounty> _bounties = new List<Bounty>();
         ThirdPersonPlayer _player;
-        CombatActor _enemy;
         IPlayerInput _input;
         BonfirePromptView _prompt;
         SoulPurse _purse;
@@ -33,7 +42,6 @@ namespace TheLastBeacon.Presentation.World
         AudioSource _chime;
         Vector3 _deathPoint;
         bool _playerWasDead;
-        bool _enemyWasDead;
         int _stainsShown;
         float _messageRemaining;
         float _flareAt = -1f;
@@ -53,7 +61,6 @@ namespace TheLastBeacon.Presentation.World
         public static SoulHarvest Create(
             Transform parent,
             ThirdPersonPlayer player,
-            CombatActor enemy,
             IPlayerInput input,
             BonfirePromptView prompt)
         {
@@ -66,12 +73,10 @@ namespace TheLastBeacon.Presentation.World
             item.transform.SetParent(parent, false);
             var harvest = item.AddComponent<SoulHarvest>();
             harvest._player = player ?? throw new ArgumentNullException(nameof(player));
-            harvest._enemy = enemy ?? throw new ArgumentNullException(nameof(enemy));
             harvest._input = input ?? throw new ArgumentNullException(nameof(input));
             harvest._prompt = prompt ?? throw new ArgumentNullException(nameof(prompt));
             harvest._purse = player.Souls;
             harvest._playerWasDead = player.Combat.IsDead;
-            harvest._enemyWasDead = enemy.IsDead;
             harvest._stainsShown = harvest._purse.StainsLeft;
             harvest.BuildStain(item.transform);
             harvest._chime = item.AddComponent<AudioSource>();
@@ -82,16 +87,35 @@ namespace TheLastBeacon.Presentation.World
             return harvest;
         }
 
-        void Update()
+        public void AddBounty(CombatActor actor, int reward)
         {
-            bool enemyDead = _enemy.IsDead;
-            if (enemyDead && !_enemyWasDead)
+            if (actor == null)
             {
-                _purse.Gain(EnemyReward);
-                PlayChime();
+                throw new ArgumentNullException(nameof(actor));
             }
 
-            _enemyWasDead = enemyDead;
+            if (reward <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(reward), reward, "A bounty must be positive.");
+            }
+
+            _bounties.Add(new Bounty { Actor = actor, Reward = reward, WasDead = actor.IsDead });
+        }
+
+        void Update()
+        {
+            for (int i = 0; i < _bounties.Count; i++)
+            {
+                Bounty bounty = _bounties[i];
+                bool dead = bounty.Actor.IsDead;
+                if (dead && !bounty.WasDead)
+                {
+                    _purse.Gain(bounty.Reward);
+                    PlayChime();
+                }
+
+                bounty.WasDead = dead;
+            }
 
             bool playerDead = _player.Combat.IsDead;
             if (playerDead && !_playerWasDead)

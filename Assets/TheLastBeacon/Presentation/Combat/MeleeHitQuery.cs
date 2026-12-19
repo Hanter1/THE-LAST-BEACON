@@ -13,6 +13,7 @@ namespace TheLastBeacon.Presentation.Combat
         readonly Collider[] _hits = new Collider[32];
         CombatActor _attacker;
         AttackWindow _gate;
+        CombatActor _only;
         float _radius;
         float _forward;
         float _height;
@@ -44,6 +45,14 @@ namespace TheLastBeacon.Presentation.Combat
         public void SetGate(AttackWindow gate)
         {
             _gate = gate;
+        }
+
+        /// <summary>
+        /// Optional. Hurtboxes of any other actor are passed over, so foes do not cut each other.
+        /// </summary>
+        public void OnlyHit(CombatActor target)
+        {
+            _only = target;
         }
 
         public void Resolve()
@@ -85,7 +94,7 @@ namespace TheLastBeacon.Presentation.Combat
                 }
 
                 Hurtbox hurtbox = collider.GetComponent<Hurtbox>();
-                if (hurtbox == null || hurtbox.Actor == null)
+                if (hurtbox == null || hurtbox.Actor == null || (_only != null && hurtbox.Actor != _only))
                 {
                     continue;
                 }

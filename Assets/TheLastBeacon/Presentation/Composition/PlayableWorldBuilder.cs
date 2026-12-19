@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TheLastBeacon.Application.Movement;
 using TheLastBeacon.Application.Sessions;
 using TheLastBeacon.Domain.Combat;
@@ -28,6 +29,12 @@ namespace TheLastBeacon.Presentation.Composition
     {
         public const string PlayerLayerName = "Player";
         public const string PlayerTagName = "Player";
+        const float MinionScale = 0.88f;
+        const float MinionGuardClearance = 14f;
+        const float MinionBonfireClearance = 10f;
+        static readonly float[] MinionRouteMeters = { 20f, 35f, 37f };
+        static readonly float[] MinionSideMeters = { 0f, -1.2f, 1.6f };
+        static readonly Color MinionShade = new Color(0.55f, 0.55f, 0.6f, 1f);
 
         public static PlayableWorld Build(
             GameSession session,
@@ -40,6 +47,8 @@ namespace TheLastBeacon.Presentation.Composition
             EnemyTuning enemyTuning,
             RespawnSite respawn,
             EncounterRoster encounters,
+            CombatActor[] minionCombats = null,
+            EnemyBrain[] minionBrains = null,
             bool showTitle = false)
         {
             if (session == null)
@@ -314,18 +323,51 @@ namespace TheLastBeacon.Presentation.Composition
                 enemySpawn,
                 enemyFacing);
             encounters.Register(new EnemyEncounterLink(enemy));
+            var minions = new List<CombatActor>();
+            if (authoredLevel && minionCombats != null && minionBrains != null)
+            {
+                List<Pose> spots = MinionSpots(
+                    blockout.PlayerSpawn.position,
+                    blockout.EnemySpawn.position,
+                    BonfireMarker.Find(BonfireMarker.ShoreId));
+                int count = Mathf.Min(spots.Count, Mathf.Min(minionCombats.Length, minionBrains.Length));
+                for (int i = 0; i < count; i++)
+                {
+                    TestEnemy minion = CreateTestEnemy(
+                        root.transform,
+                        playerObject.transform,
+                        playerCombat,
+                        minionBrains[i],
+                        minionCombats[i],
+                        enemyHits,
+                        enemyMotion,
+                        enemyTuning,
+                        lockOn,
+                        spots[i].position,
+                        spots[i].rotation,
+                        true);
+                    minion.name = "ShoreWretch_" + (i + 1);
+                    encounters.Register(new EnemyEncounterLink(minion));
+                    minions.Add(minionCombats[i]);
+                }
+            }
+
             playerFeedback.BindOpponent(enemy.transform);
             player.BindEncounter(encounters);
             root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
             ArenaVitals.Create(root.transform, playerCombat);
             FlaskCounter.Create(root.transform, player.Flask);
             SoulCounter.Create(root.transform, player.Souls);
-            SoulHarvest.Create(
+            SoulHarvest harvest = SoulHarvest.Create(
                 root.transform,
                 player,
-                enemyCombat,
                 session.PlayerInput,
                 BonfirePromptView.Create(root.transform));
+            harvest.AddBounty(enemyCombat, SoulHarvest.GuardReward);
+            for (int i = 0; i < minions.Count; i++)
+            {
+                harvest.AddBounty(minions[i], SoulHarvest.MinionReward);
+            }
             EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             DeathMood.Create(root.transform, playerCombat);
             VictoryMood.Create(root.transform, playerCombat, enemyCombat);
@@ -447,7 +489,8 @@ namespace TheLastBeacon.Presentation.Composition
             EnemyTuning tuning,
             TargetLockOnController lockOn,
             Vector3 spawn,
-            Quaternion homeRotation)
+            Quaternion homeRotation,
+            bool lesser = false)
         {
             NavMeshHit navHit;
             if (!NavMesh.SamplePosition(spawn, out navHit, 2f, NavMesh.AllAreas))
@@ -490,6 +533,7 @@ namespace TheLastBeacon.Presentation.Composition
             hurtbox.Initialize(combat);
             var hits = enemy.AddComponent<MeleeHitQuery>();
             hits.Initialize(combat, hitsMotion);
+            hits.OnlyHit(playerCombat);
             var window = new AttackWindow();
             hits.SetGate(window);
             enemy.AddComponent<AttackWindowRelay>().Initialize(window, combat);
@@ -504,6 +548,11 @@ namespace TheLastBeacon.Presentation.Composition
                 animation,
                 enemyPresenter,
                 enemyConfiguration);
+            if (lesser)
+            {
+                MakeLesser(enemy.transform, body.transform);
+            }
+
             var feedback = enemy.AddComponent<CombatFeedback>();
             feedback.Initialize(combat, true);
             feedback.BindOpponent(player);
@@ -526,6 +575,107 @@ namespace TheLastBeacon.Presentation.Composition
                 renderer,
                 tuning.AnchorRadius);
             return view;
+        }
+
+        /// <summary>
+        /// Spots for the lesser foes along the walked route from the entrance to the guard:
+        /// one at the first switchback, a pair further down. A spot too close to the guard
+        /// or the bonfire is skipped. Each faces back up the route.
+        /// </summary>
+        static List<Pose> MinionSpots(Vector3 entrance, Vector3 guard, BonfireMarker bonfire)
+        {
+            var spots = new List<Pose>();
+            NavMeshHit from;
+            NavMeshHit to;
+            var path = new NavMeshPath();
+            if (!NavMesh.SamplePosition(entrance, out from, 2f, NavMesh.AllAreas)
+                || !NavMesh.SamplePosition(guard, out to, 2f, NavMesh.AllAreas)
+                || !NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, path)
+                || path.status != NavMeshPathStatus.PathComplete)
+            {
+                return spots;
+            }
+
+            for (int i = 0; i < MinionRouteMeters.Length; i++)
+            {
+                if (!AlongPath(path.corners, MinionRouteMeters[i], out Vector3 point, out Vector3 heading))
+                {
+                    continue;
+                }
+
+                Vector3 side = Vector3.Cross(Vector3.up, heading).normalized;
+                point += side * MinionSideMeters[i];
+                if (!NavMesh.SamplePosition(point, out NavMeshHit sampled, 2f, NavMesh.AllAreas))
+                {
+                    continue;
+                }
+
+                point = sampled.position;
+                if (Vector3.Distance(point, to.position) < MinionGuardClearance
+                    || (bonfire != null && Vector3.Distance(point, bonfire.transform.position) < MinionBonfireClearance))
+                {
+                    continue;
+                }
+
+                spots.Add(new Pose(point, Quaternion.LookRotation(-heading, Vector3.up)));
+            }
+
+            return spots;
+        }
+
+        static bool AlongPath(Vector3[] corners, float meters, out Vector3 point, out Vector3 heading)
+        {
+            float walked = 0f;
+            for (int i = 1; i < corners.Length; i++)
+            {
+                Vector3 segment = corners[i] - corners[i - 1];
+                float length = segment.magnitude;
+                Vector3 flat = new Vector3(segment.x, 0f, segment.z);
+                if (walked + length >= meters && flat.sqrMagnitude > 0.0001f)
+                {
+                    point = corners[i - 1] + (segment * ((meters - walked) / length));
+                    heading = flat.normalized;
+                    return true;
+                }
+
+                walked += length;
+            }
+
+            point = Vector3.zero;
+            heading = Vector3.forward;
+            return false;
+        }
+
+        /// <summary>The guard's body, a little smaller and darker, for a lesser foe.</summary>
+        static void MakeLesser(Transform enemy, Transform body)
+        {
+            body.localScale *= MinionScale;
+            body.localPosition *= MinionScale;
+            Transform visual = enemy.Find("Visual");
+            if (visual == null)
+            {
+                return;
+            }
+
+            visual.localScale = Vector3.one * MinionScale;
+            foreach (Renderer renderer in visual.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer.GetComponentInParent<WeaponSocket>() != null)
+                {
+                    continue;
+                }
+
+                Material[] materials = renderer.materials;
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    if (materials[i].HasProperty("_BaseColor"))
+                    {
+                        materials[i].SetColor("_BaseColor", materials[i].GetColor("_BaseColor") * MinionShade);
+                    }
+                }
+
+                renderer.materials = materials;
+            }
         }
 
         static void CreateBlock(Transform parent, string name, Vector3 position, Vector3 scale, Material material)
