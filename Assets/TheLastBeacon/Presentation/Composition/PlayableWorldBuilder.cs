@@ -356,7 +356,12 @@ namespace TheLastBeacon.Presentation.Composition
 
             playerFeedback.BindOpponent(enemy.transform);
             player.BindEncounter(encounters);
-            root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
+            var music = root.AddComponent<MusicDirector>();
+            music.Initialize(enemyBrain, playerCombat);
+            for (int i = 0; i < minions.Count; i++)
+            {
+                music.AddLesser(minionBrains[i]);
+            }
             ArenaVitals.Create(root.transform, playerCombat);
             FlaskCounter.Create(root.transform, player.Flask);
             SoulCounter.Create(root.transform, player.Souls);
