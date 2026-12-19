@@ -16,7 +16,7 @@ namespace TheLastBeacon.Domain.Combat
 
         public float Current { get; private set; }
 
-        public float Maximum { get; }
+        public float Maximum { get; private set; }
 
         public bool IsDead
         {
@@ -48,6 +48,17 @@ namespace TheLastBeacon.Domain.Combat
         internal void Restore()
         {
             Current = Maximum;
+        }
+
+        /// <summary>Lifts the maximum; the living gain the same amount now. The dead stay dead.</summary>
+        internal void Raise(float amount)
+        {
+            CombatNumbers.RequirePositive(amount, nameof(amount));
+            Maximum += amount;
+            if (Current > 0f)
+            {
+                Current += amount;
+            }
         }
 
         /// <summary>

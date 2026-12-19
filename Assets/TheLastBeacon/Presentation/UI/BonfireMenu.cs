@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace TheLastBeacon.Presentation.UI
 {
     /// <summary>
-    /// The page that opens after a rest: spend souls to strengthen the flask, or leave.
+    /// The page that opens after a rest: spend souls to strengthen the flask or level up vigor, or leave.
     /// Time keeps running; gameplay input reads as released while it is open. Escape
     /// leaves it, and the pause menu ignores that same press.
     /// </summary>
@@ -16,6 +16,9 @@ namespace TheLastBeacon.Presentation.UI
     {
         const string Hint = "W / S  choose        Enter  confirm        Esc  leave";
         const float RefuseSeconds = 0.6f;
+        const int FlaskItem = 0;
+        const int VigorItem = 1;
+        const int LeaveItem = 2;
 
         static readonly Color Idle = new Color(0.78f, 0.74f, 0.66f, 0.55f);
         static readonly Color Lit = new Color(1f, 0.86f, 0.58f, 1f);
@@ -25,6 +28,8 @@ namespace TheLastBeacon.Presentation.UI
         SoulPurse _purse;
         HealingFlask _flask;
         FlaskStrengthening _shop;
+        SoulLevel _level;
+        CombatActor _actor;
         Image _veil;
         Text _heading;
         Text _souls;
@@ -36,6 +41,7 @@ namespace TheLastBeacon.Presentation.UI
         int _selected;
         int _lastStep;
         int _closedFrame = -1;
+        int _refusedItem = -1;
         float _refusedAt = -1f;
 
         public bool IsOpen { get; private set; }
@@ -48,7 +54,12 @@ namespace TheLastBeacon.Presentation.UI
 
         public string FlaskLine
         {
-            get { return _items[0].text; }
+            get { return _items[FlaskItem].text; }
+        }
+
+        public string VigorLine
+        {
+            get { return _items[VigorItem].text; }
         }
 
         public static BonfireMenu Create(
@@ -56,7 +67,9 @@ namespace TheLastBeacon.Presentation.UI
             IPlayerInput input,
             SoulPurse purse,
             HealingFlask flask,
-            FlaskStrengthening shop)
+            FlaskStrengthening shop,
+            SoulLevel level,
+            CombatActor actor)
         {
             if (parent == null)
             {
@@ -84,6 +97,8 @@ namespace TheLastBeacon.Presentation.UI
             menu._purse = purse ?? throw new ArgumentNullException(nameof(purse));
             menu._flask = flask ?? throw new ArgumentNullException(nameof(flask));
             menu._shop = shop ?? throw new ArgumentNullException(nameof(shop));
+            menu._level = level ?? throw new ArgumentNullException(nameof(level));
+            menu._actor = actor ?? throw new ArgumentNullException(nameof(actor));
             menu._veil = Veil(canvasObject.transform);
             menu._heading = Label(canvasObject.transform, font, 84, 0.62f, 0.74f);
             menu._heading.text = "Bonfire";
@@ -93,7 +108,8 @@ namespace TheLastBeacon.Presentation.UI
             menu._items = new[]
             {
                 Label(canvasObject.transform, font, 38, 0.41f, 0.48f),
-                Label(canvasObject.transform, font, 38, 0.34f, 0.41f)
+                Label(canvasObject.transform, font, 38, 0.34f, 0.41f),
+                Label(canvasObject.transform, font, 38, 0.27f, 0.34f)
             };
             menu._hint = Label(canvasObject.transform, font, 22, 0.04f, 0.09f);
             menu._hint.color = new Color(0.7f, 0.66f, 0.6f, 0.6f);
@@ -119,6 +135,7 @@ namespace TheLastBeacon.Presentation.UI
             _selected = 0;
             _lastStep = 0;
             _refusedAt = -1f;
+            _refusedItem = -1;
             Refresh();
             Show(true);
         }
@@ -139,7 +156,17 @@ namespace TheLastBeacon.Presentation.UI
         /// <summary>The same as confirming the flask line.</summary>
         public bool Buy()
         {
-            bool bought = _shop.TryBuy(_purse, _flask);
+            return Settle(_shop.TryBuy(_purse, _flask), FlaskItem);
+        }
+
+        /// <summary>The same as confirming the vigor line.</summary>
+        public bool LevelVigor()
+        {
+            return Settle(_level.TryBuyVigor(_purse, _actor), VigorItem);
+        }
+
+        bool Settle(bool bought, int item)
+        {
             if (bought)
             {
                 Play(_confirmClip, 0.7f);
@@ -147,6 +174,7 @@ namespace TheLastBeacon.Presentation.UI
             else
             {
                 _refusedAt = Time.unscaledTime;
+                _refusedItem = item;
                 Play(_moveClip, 0.3f);
             }
 
@@ -162,16 +190,20 @@ namespace TheLastBeacon.Presentation.UI
             }
 
             Navigate();
-            if (_input.PausePressed || (_input.ConfirmPressed && _selected == 1))
+            if (_input.PausePressed || (_input.ConfirmPressed && _selected == LeaveItem))
             {
                 Play(_moveClip, 0.6f);
                 Close();
                 return;
             }
 
-            if (_input.ConfirmPressed && _selected == 0)
+            if (_input.ConfirmPressed && _selected == FlaskItem)
             {
                 Buy();
+            }
+            else if (_input.ConfirmPressed && _selected == VigorItem)
+            {
+                LevelVigor();
             }
 
             Refresh();
@@ -179,16 +211,20 @@ namespace TheLastBeacon.Presentation.UI
 
         void Refresh()
         {
-            _souls.text = "Souls   " + _purse.Carried;
-            _items[0].text = _shop.IsMaxed(_flask)
+            _souls.text = "Souls   " + _purse.Carried + "        Level   " + _level.Level;
+            _items[FlaskItem].text = _shop.IsMaxed(_flask)
                 ? "Flask at full strength   (" + _flask.MaxCharges + " sips)"
                 : "Strengthen flask   " + _flask.MaxCharges + " > " + (_flask.MaxCharges + 1) + " sips   -   " + _shop.Price(_flask) + " souls";
-            _items[1].text = "Leave";
+            int health = Mathf.RoundToInt(_actor.Health.Maximum);
+            _items[VigorItem].text = _level.IsMaxed
+                ? "Vigor at its peak   (" + health + " health)"
+                : "Level up vigor   " + health + " > " + (health + Mathf.RoundToInt(SoulLevel.HealthPerVigor)) + " health   -   " + _level.Price + " souls";
+            _items[LeaveItem].text = "Leave";
             bool refusing = _refusedAt >= 0f && Time.unscaledTime - _refusedAt < RefuseSeconds;
             for (int i = 0; i < _items.Length; i++)
             {
                 bool lit = i == _selected;
-                _items[i].color = lit ? (refusing && i == 0 ? Refused : Lit) : Idle;
+                _items[i].color = lit ? (refusing && i == _refusedItem ? Refused : Lit) : Idle;
                 _items[i].rectTransform.localScale = Vector3.one * (lit ? 1.06f : 1f);
             }
         }

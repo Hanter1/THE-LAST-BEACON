@@ -441,7 +441,9 @@ namespace TheLastBeacon.Presentation.Composition
                         session.PlayerInput,
                         player.Souls,
                         player.Flask,
-                        new FlaskStrengthening(player.Flask.MaxCharges));
+                        new FlaskStrengthening(player.Flask.MaxCharges),
+                        player.Level,
+                        playerCombat);
                     interaction.BindMenu(bonfireMenu);
                     menus.BindBonfire(bonfireMenu);
                 }
