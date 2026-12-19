@@ -55,7 +55,7 @@ namespace TheLastBeacon.Presentation.UI
         ThirdPersonCameraRig _rig;
         ControlHints _hints;
         BonfireMenu _bonfire;
-        SoulKeeper _keeper;
+        ProgressKeeper _keeper;
         bool _mixRefreshed;
         CanvasGroup _group;
         Image _veil;
@@ -176,7 +176,7 @@ namespace TheLastBeacon.Presentation.UI
         /// With a keeper the title offers Continue and New game when a save exists, and the
         /// keeper starts writing once the player chooses.
         /// </summary>
-        public void BindSave(SoulKeeper keeper)
+        public void BindSave(ProgressKeeper keeper)
         {
             _keeper = keeper;
             if (_mode == Mode.Title)
@@ -363,7 +363,7 @@ namespace TheLastBeacon.Presentation.UI
 
         bool OffersContinue()
         {
-            return _keeper != null && SoulKeeper.HasSave;
+            return _keeper != null && ProgressKeeper.HasSave;
         }
 
         void ShowTitleItems(int selected)
@@ -383,7 +383,7 @@ namespace TheLastBeacon.Presentation.UI
         {
             _mode = Mode.ConfirmNew;
             _selected = 1;
-            _subtitle.text = "The souls you carry will be lost";
+            _subtitle.text = "Your progress will be lost";
             _hint.text = BackHint;
             SetItems("Start anew", "Back");
         }

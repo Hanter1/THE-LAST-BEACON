@@ -335,10 +335,7 @@ namespace TheLastBeacon.Presentation.Composition
             LockOnMarker.Create(root.transform, lockOn);
             GameMenus menus = GameMenus.Create(root.transform, session.PlayerInput, playerCombat, rig, showTitle);
             menus.BindHints(ControlHints.Create(root.transform, session.PlayerInput, enemyBrain, menus));
-            if (showTitle)
-            {
-                menus.BindSave(SoulKeeper.Create(root.transform, player.Souls));
-            }
+            BonfireInteraction interaction = null;
             if (authoredLevel)
             {
                 FallZone zone = FallZone.FindActive();
@@ -353,7 +350,7 @@ namespace TheLastBeacon.Presentation.Composition
                 if (marker != null)
                 {
                     BonfirePromptView prompt = BonfirePromptView.Create(root.transform);
-                    BonfireInteraction interaction = marker.gameObject.AddComponent<BonfireInteraction>();
+                    interaction = marker.gameObject.AddComponent<BonfireInteraction>();
                     interaction.Bind(player, session.PlayerInput, respawn, prompt);
                     interaction.BindTitles(screens);
                     BonfireMenu bonfireMenu = BonfireMenu.Create(
@@ -365,6 +362,16 @@ namespace TheLastBeacon.Presentation.Composition
                     interaction.BindMenu(bonfireMenu);
                     menus.BindBonfire(bonfireMenu);
                 }
+            }
+
+            if (showTitle)
+            {
+                menus.BindSave(ProgressKeeper.Create(
+                    root.transform,
+                    player,
+                    respawn,
+                    authoredLevel ? blockout.PlayerSpawn : null,
+                    interaction));
             }
 
             GameObject createdCamera = EnsureMainCamera();

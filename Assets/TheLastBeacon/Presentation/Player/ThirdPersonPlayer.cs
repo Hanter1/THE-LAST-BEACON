@@ -321,6 +321,17 @@ namespace TheLastBeacon.Presentation.Player
             _body.Finish(RecoveryCause.Fall);
         }
 
+        /// <summary>Where a continued game begins: the checkpoint pose, with full vitals.</summary>
+        public void StartAt(Vector3 position, float yawDegrees)
+        {
+            if (!_ready)
+            {
+                throw new InvalidOperationException("ThirdPersonPlayer is not initialized.");
+            }
+
+            PlaceAtCheckpoint(position, yawDegrees);
+        }
+
         void PlaceAtCheckpoint(Vector3 position, float yawDegrees)
         {
             _combat.RestoreVitals();
