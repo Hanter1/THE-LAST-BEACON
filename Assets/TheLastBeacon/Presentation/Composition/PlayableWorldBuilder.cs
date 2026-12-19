@@ -229,6 +229,7 @@ namespace TheLastBeacon.Presentation.Composition
             obstacles.DampingFromCollision = cameraSettings.DampingFromCollision;
             obstacles.IgnoreTag = PlayerTagName;
             follow.AvoidObstacles = obstacles;
+            HitFeel.Listen(virtualCameraObject);
             if (virtualCamera.Follow != pivotObject.transform)
             {
                 throw new InvalidOperationException("Cinemachine follow target was not assigned.");
@@ -318,6 +319,7 @@ namespace TheLastBeacon.Presentation.Composition
             EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             DeathMood.Create(root.transform, playerCombat);
             VictoryMood.Create(root.transform, playerCombat, enemyCombat);
+            HitFeel.Create(root.transform, playerCombat, enemyCombat);
             BossHealthBar.Create(root.transform, enemyCombat, enemyBrain, "Fallen Guard");
             LockOnMarker.Create(root.transform, lockOn);
             GameMenus menus = GameMenus.Create(root.transform, session.PlayerInput, playerCombat, rig, showTitle);
