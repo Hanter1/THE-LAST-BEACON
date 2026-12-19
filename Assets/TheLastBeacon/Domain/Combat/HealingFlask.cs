@@ -34,7 +34,7 @@ namespace TheLastBeacon.Domain.Combat
             _healShare = healShare;
         }
 
-        public int MaxCharges { get; }
+        public int MaxCharges { get; private set; }
 
         public int Charges { get; private set; }
 
@@ -97,6 +97,13 @@ namespace TheLastBeacon.Domain.Combat
             {
                 IsDrinking = false;
             }
+        }
+
+        /// <summary>One more sip, already filled.</summary>
+        public void AddCharge()
+        {
+            MaxCharges += 1;
+            Charges += 1;
         }
 
         public void Refill()

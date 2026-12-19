@@ -51,6 +51,7 @@ namespace TheLastBeacon.Presentation.UI
         CombatActor _player;
         ThirdPersonCameraRig _rig;
         ControlHints _hints;
+        BonfireMenu _bonfire;
         bool _mixRefreshed;
         CanvasGroup _group;
         Image _veil;
@@ -159,6 +160,14 @@ namespace TheLastBeacon.Presentation.UI
             _hints = hints;
         }
 
+        /// <summary>
+        /// While the bonfire page is open, Escape belongs to it.
+        /// </summary>
+        public void BindBonfire(BonfireMenu bonfire)
+        {
+            _bonfire = bonfire;
+        }
+
         void Update()
         {
             if (!_mixRefreshed)
@@ -265,7 +274,7 @@ namespace TheLastBeacon.Presentation.UI
 
                     break;
                 default:
-                    if (_input.PausePressed && !_player.IsDead)
+                    if (_input.PausePressed && !_player.IsDead && (_bonfire == null || !_bonfire.OwnsEscape))
                     {
                         Play(_moveClip, 0.6f);
                         Pause();

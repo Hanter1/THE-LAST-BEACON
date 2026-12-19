@@ -24,6 +24,7 @@ namespace TheLastBeacon.Presentation.World
         Light _light;
         BonfireKindle _kindle;
         EncounterScreens _titles;
+        BonfireMenu _menu;
         float _baseIntensity;
         float _pulse;
         float _restRemaining;
@@ -89,6 +90,12 @@ namespace TheLastBeacon.Presentation.World
             _titles = titles;
         }
 
+        /// <summary>The page that opens after resting with the interact button.</summary>
+        public void BindMenu(BonfireMenu menu)
+        {
+            _menu = menu;
+        }
+
         void Update()
         {
             if (!_ready)
@@ -101,9 +108,17 @@ namespace TheLastBeacon.Presentation.World
             if (IsNear && _input.InteractPressed)
             {
                 Rest();
+                if (_menu != null)
+                {
+                    _menu.Open();
+                }
             }
 
-            if (_restRemaining > 0f)
+            if (_menu != null && _menu.IsOpen)
+            {
+                _prompt.SetMessage(string.Empty);
+            }
+            else if (_restRemaining > 0f)
             {
                 _restRemaining -= deltaTime;
                 _prompt.SetMessage("Rested");
