@@ -282,6 +282,7 @@ namespace TheLastBeacon.Presentation.Composition
             player.BindAnimation(playerAnimation);
             player.BindFeedback(playerFeedback);
             player.BindRespawn(respawn);
+            playerObject.AddComponent<FlaskPresence>().Initialize(player.Flask);
             Vector3 enemySpawn = new Vector3(0f, 0.2f, enemyMotion.SpawnForward);
             Quaternion enemyFacing = Quaternion.identity;
             if (authoredLevel)
@@ -316,6 +317,7 @@ namespace TheLastBeacon.Presentation.Composition
             player.BindEncounter(encounters);
             root.AddComponent<MusicDirector>().Initialize(enemyBrain, playerCombat);
             ArenaVitals.Create(root.transform, playerCombat);
+            FlaskCounter.Create(root.transform, player.Flask);
             EncounterScreens screens = EncounterScreens.Create(root.transform, playerCombat, enemyCombat);
             DeathMood.Create(root.transform, playerCombat);
             VictoryMood.Create(root.transform, playerCombat, enemyCombat);

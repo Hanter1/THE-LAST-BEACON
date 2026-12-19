@@ -49,5 +49,21 @@ namespace TheLastBeacon.Domain.Combat
         {
             Current = Maximum;
         }
+
+        /// <summary>
+        /// Adds up to the missing health. Returns the amount actually gained. The dead stay dead.
+        /// </summary>
+        internal float Heal(float amount)
+        {
+            CombatNumbers.RequireNonNegative(amount, nameof(amount));
+            if (Current <= 0f)
+            {
+                return 0f;
+            }
+
+            float gained = Math.Min(amount, Maximum - Current);
+            Current += gained;
+            return gained;
+        }
     }
 }

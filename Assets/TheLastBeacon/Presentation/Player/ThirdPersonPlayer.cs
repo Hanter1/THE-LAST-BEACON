@@ -14,7 +14,8 @@ namespace TheLastBeacon.Presentation.Player
     /// <summary>
     /// Drives a CharacterController from <see cref="IPlayerInput"/>, <see cref="PlayerMotor"/>,
     /// and <see cref="CombatActor"/>. Reads Move, Look, Jump, Sprint, LightAttack,
-    /// HeavyAttack, Dodge, Block, and LockOn. A lock replaces mouse orbit with a
+    /// HeavyAttack, Dodge, Block, LockOn, and Heal. A sip from the flask blocks combat
+    /// buttons, jumping and sprinting, and slows the walk. A lock replaces mouse orbit with a
     /// capped blend toward the target, and the body turns toward that target at the
     /// same yaw rate. A light or heavy swing keeps the yaw it started with. The melee
     /// sphere is sampled after that yaw is applied. Without a lock, facing still
@@ -23,6 +24,10 @@ namespace TheLastBeacon.Presentation.Player
     /// </summary>
     public sealed class ThirdPersonPlayer : MonoBehaviour
     {
+        const int FlaskCharges = 3;
+        const float FlaskHealShare = 0.4f;
+        const float DrinkMoveScale = 0.35f;
+
         IPlayerInput _input;
         ThirdPersonCameraRig _camera;
         CharacterController _controller;
@@ -50,11 +55,18 @@ namespace TheLastBeacon.Presentation.Player
         DeathReturn _death;
         BodyRecovery _body;
         EncounterRoster _encounters;
+        HealingFlask _flask;
         int _recoveryCount;
 
         public CombatActor Combat
         {
             get { return _combat; }
+        }
+
+        /// <summary>Sips that come back at every rest and every return to the checkpoint.</summary>
+        public HealingFlask Flask
+        {
+            get { return _flask; }
         }
 
         public int RecoveryCount
@@ -137,6 +149,7 @@ namespace TheLastBeacon.Presentation.Player
             _fall = new FallRecovery(_site);
             _death = new DeathReturn();
             _body = new BodyRecovery();
+            _flask = new HealingFlask(FlaskCharges, FlaskHealShare);
             _ready = true;
         }
 
@@ -205,6 +218,7 @@ namespace TheLastBeacon.Presentation.Player
             }
 
             BonfireRest.Apply(_site, bonfireId, _combat, _encounters);
+            _flask.Refill();
             if (_lock != null)
             {
                 _lock.Clear();
@@ -304,6 +318,7 @@ namespace TheLastBeacon.Presentation.Player
         void PlaceAtCheckpoint(Vector3 position, float yawDegrees)
         {
             _combat.RestoreVitals();
+            _flask.Refill();
             if (_lock != null)
             {
                 _lock.Clear();
@@ -334,8 +349,14 @@ namespace TheLastBeacon.Presentation.Player
                 _lock.Tick(_input.LockOnPressed, _input.Look.X);
             }
 
-            CombatIntent intent = CombatIntentReader.Read(_input);
+            if (_input.HealPressed)
+            {
+                _flask.TryBegin(_combat);
+            }
+
+            CombatIntent intent = _flask.IsDrinking ? default(CombatIntent) : CombatIntentReader.Read(_input);
             _combat.Tick(deltaTime, intent);
+            _flask.Tick(deltaTime, _combat);
             NoteDeath();
 
             bool locked = _lock != null && _lock.IsLocked && !_combat.IsDead;
@@ -351,9 +372,10 @@ namespace TheLastBeacon.Presentation.Player
             LatchDodge(locked);
 
             bool committed = _combat.Phase != CombatPhase.Idle || _combat.IsDead || _combat.IsStunned;
+            bool drinking = _flask.IsDrinking;
             InputVector2 move = committed ? InputVector2.Zero : _input.Move;
-            bool jumpPressed = !committed && _input.JumpPressed;
-            bool sprintHeld = !committed && _input.SprintHeld;
+            bool jumpPressed = !committed && !drinking && _input.JumpPressed;
+            bool sprintHeld = !committed && !drinking && _input.SprintHeld;
             float referenceYaw = locked ? YawTowardLock() : _camera.YawDegrees;
             var step = PlayerMotor.Advance(
                 move,
@@ -383,6 +405,12 @@ namespace TheLastBeacon.Presentation.Player
             _attackYaw = aim.LatchedYaw;
 
             var velocity = new Vector3(step.VelocityX, _verticalSpeed, step.VelocityZ);
+            if (drinking)
+            {
+                velocity.x *= DrinkMoveScale;
+                velocity.z *= DrinkMoveScale;
+            }
+
             if (_combat.IsDead)
             {
                 _verticalSpeed = 0f;
