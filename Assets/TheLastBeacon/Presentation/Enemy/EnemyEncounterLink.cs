@@ -7,13 +7,15 @@ namespace TheLastBeacon.Presentation.Enemy
     /// <summary>
     /// Registers one <see cref="TestEnemy"/> with the rest roster.
     /// A destroyed body reports itself absent, so a rest does not call it.
+    /// A boss that stays down is left alone by a rest once defeated or put away.
     /// </summary>
     public sealed class EnemyEncounterLink : IEncounterMember
     {
         readonly TestEnemy _enemy;
         readonly int _id;
+        readonly bool _staysDown;
 
-        public EnemyEncounterLink(TestEnemy enemy)
+        public EnemyEncounterLink(TestEnemy enemy, bool staysDown = false)
         {
             if (enemy == null)
             {
@@ -22,6 +24,7 @@ namespace TheLastBeacon.Presentation.Enemy
 
             _enemy = enemy;
             _id = enemy.EncounterId;
+            _staysDown = staysDown;
         }
 
         public int Id
@@ -37,6 +40,11 @@ namespace TheLastBeacon.Presentation.Enemy
         public void RestoreAfterRest()
         {
             if (_enemy == null)
+            {
+                return;
+            }
+
+            if (_staysDown && (_enemy.IsDefeated || !_enemy.gameObject.activeSelf))
             {
                 return;
             }

@@ -45,6 +45,11 @@ namespace TheLastBeacon.Presentation.Enemy
             get { return _anchor; }
         }
 
+        public bool IsDefeated
+        {
+            get { return _ready && _self.IsDead; }
+        }
+
         public void Initialize(
             EnemyBrain brain,
             CombatActor self,

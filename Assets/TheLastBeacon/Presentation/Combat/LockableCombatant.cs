@@ -20,7 +20,7 @@ namespace TheLastBeacon.Presentation.Combat
 
         public bool IsAlive
         {
-            get { return _ready && !_actor.IsDead; }
+            get { return _ready && !_actor.IsDead && isActiveAndEnabled; }
         }
 
         public WorldPoint Position

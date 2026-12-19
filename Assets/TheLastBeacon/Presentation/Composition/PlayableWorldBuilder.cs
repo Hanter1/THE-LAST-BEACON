@@ -345,7 +345,7 @@ namespace TheLastBeacon.Presentation.Composition
                 lockOn,
                 enemySpawn,
                 enemyFacing);
-            encounters.Register(new EnemyEncounterLink(enemy));
+            encounters.Register(new EnemyEncounterLink(enemy, true));
             var minions = new List<CombatActor>();
             var minionBodies = new List<Transform>();
             if (authoredLevel && minionCombats != null && minionBrains != null)
@@ -457,7 +457,8 @@ namespace TheLastBeacon.Presentation.Composition
                     respawn,
                     authoredLevel ? blockout.PlayerSpawn : null,
                     interaction,
-                    harvest));
+                    harvest,
+                    enemy));
             }
 
             GameObject createdCamera = EnsureMainCamera();
