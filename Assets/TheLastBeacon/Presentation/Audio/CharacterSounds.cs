@@ -9,7 +9,8 @@ namespace TheLastBeacon.Presentation.Audio
     /// Footsteps by surface, a push and a landing for a body on a CharacterController (the
     /// landing heavier after a long fall), a cloth rustle on the dodge, a blade swish when a swing
     /// goes live, plate and chain on an armoured body, the sound of a landed or blocked
-    /// hit, and the body falling after death. A voiced body also breathes out on some
+    /// hit, and the body falling after death. Moving or dodging through bushes and grass rustles
+    /// them, the bushes louder. A voiced body also breathes out on some
     /// swings and dodges, cries out when hurt, and on death. It only listens: it reads
     /// the actor and the transform and never changes timing, hits, or animation.
     /// </summary>
@@ -21,6 +22,8 @@ namespace TheLastBeacon.Presentation.Audio
         const float VoiceGap = 0.6f;
         const float JumpRise = 2f;
         const float MinAirTime = 0.3f;
+        const float BushBrushGap = 0.8f;
+        const float GrassBrushGap = 1.1f;
 
         static Dictionary<string, AudioClip[]> _clips;
 
@@ -32,6 +35,9 @@ namespace TheLastBeacon.Presentation.Audio
         float _lastVoice = -10f;
         int _nextSource;
         ShoreSurfaceMap _map;
+        ShoreFoliage _foliage;
+        FoliageKind _inFoliage;
+        float _brush;
         Transform[] _feet;
         float[] _footHeight;
         float[] _footLow;
@@ -70,6 +76,7 @@ namespace TheLastBeacon.Presentation.Audio
 
             ShoreSurface surface = FindAnyObjectByType<ShoreSurface>();
             _map = surface != null ? surface.Map : null;
+            _foliage = ShoreFoliage.Collect();
             _lastPosition = transform.position;
             _controller = GetComponent<CharacterController>();
             _sawDodge = actor.DodgeBurst;
@@ -111,6 +118,7 @@ namespace TheLastBeacon.Presentation.Audio
                 Play("Cloth", 0.55f, 0.95f, 1.1f);
                 Step(0.6f);
                 Say("VoiceDodge", 0.5f, 0.45f);
+                Rustle(Foliage(position), 1.2f);
             }
 
             _sawDodge = dodge;
@@ -129,6 +137,7 @@ namespace TheLastBeacon.Presentation.Audio
 
             _sawLive = live;
             HearHits();
+            Brush(position, speed, !_actor.IsDead && !_airborne && _speed > MinStepSpeed);
 
             bool walking = !_actor.IsDead && !dodge && !_airborne && Mathf.Abs(vertical) < 3f && _speed > MinStepSpeed;
             if (!walking)
@@ -204,6 +213,47 @@ namespace TheLastBeacon.Presentation.Audio
             {
                 Play("Fall", 0.3f + (0.5f * impact), 0.95f, 1.05f);
                 Say("VoiceEffort", 0.6f, 0.5f);
+            }
+        }
+
+        FoliageKind Foliage(Vector3 position)
+        {
+            return _foliage != null ? _foliage.At(position) : FoliageKind.None;
+        }
+
+        /// <summary>A rustle on stepping into a plant, then one per stretch walked through it.</summary>
+        void Brush(Vector3 position, float speed, bool moving)
+        {
+            FoliageKind kind = moving ? Foliage(position) : FoliageKind.None;
+            float gap = kind == FoliageKind.Bush ? BushBrushGap : GrassBrushGap;
+            if (kind != FoliageKind.None && kind != _inFoliage)
+            {
+                _brush = gap;
+            }
+
+            _inFoliage = kind;
+            if (kind == FoliageKind.None)
+            {
+                return;
+            }
+
+            _brush += speed * Time.deltaTime;
+            if (_brush >= gap)
+            {
+                _brush = Mathf.Min(_brush - gap, gap);
+                Rustle(kind, Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(1f, 6f, _speed)));
+            }
+        }
+
+        void Rustle(FoliageKind kind, float level)
+        {
+            if (kind == FoliageKind.Bush)
+            {
+                Play("RustleBush", 0.6f * level, 0.88f, 1.1f);
+            }
+            else if (kind == FoliageKind.Grass)
+            {
+                Play("RustleGrass", 0.4f * level, 0.9f, 1.15f);
             }
         }
 
