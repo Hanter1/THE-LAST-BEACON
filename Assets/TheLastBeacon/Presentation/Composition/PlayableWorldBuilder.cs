@@ -54,9 +54,9 @@ namespace TheLastBeacon.Presentation.Composition
 
         static readonly FoeLook BruteLook = new FoeLook
         {
-            Scale = new Vector3(1.1f, 0.97f, 1.1f),
+            Scale = new Vector3(1.22f, 1.06f, 1.22f),
             Shade = new Color(0.62f, 0.44f, 0.38f, 1f),
-            Tempo = 0.8f,
+            Tempo = CombatTuning.BruteTempo,
         };
 
         public static PlayableWorld Build(

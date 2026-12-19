@@ -127,21 +127,26 @@ namespace TheLastBeacon.Domain.Combat
         }
 
         /// <summary>
-        /// A heavy lesser foe: every phase a quarter longer, matching its body animating at 0.8,
+        /// The brute's body animates at this speed, so each of its phases is the minion's divided by it.
+        /// </summary>
+        public const float BruteTempo = 0.9f;
+
+        /// <summary>
+        /// A heavy lesser foe: every minion phase stretched by <see cref="BruteTempo"/>,
         /// harder blows and more health than a minion, still short of the guard.
         /// </summary>
         public static CombatTuning CreateBrute()
         {
-            var light = new ActionProfile(0.50f, 0.275f, 0.60f, 11f, 8f, false);
-            var heavy = new ActionProfile(0.6875f, 0.35f, 0.775f, 16f, 14f, false);
+            var light = new ActionProfile(0.40f / BruteTempo, 0.22f / BruteTempo, 0.48f / BruteTempo, 11.5f, 8f, false);
+            var heavy = new ActionProfile(0.55f / BruteTempo, 0.28f / BruteTempo, 0.62f / BruteTempo, 17f, 14f, false);
             return new CombatTuning(
                 light,
                 heavy,
                 new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
                 new ActionProfile(0f, 0f, 0f, 0f, 0f, false),
-                0.5625f,
+                0.45f / BruteTempo,
                 0.35f,
-                45f,
+                48f,
                 100f,
                 20f,
                 0.40f);
