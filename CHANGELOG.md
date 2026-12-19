@@ -4,6 +4,11 @@ Dates and subjects are the Git history from `82a236d` through `6586822`. The ini
 
 ## Unreleased
 
+- Finished the Forgotten Shore encounter loop with a lighthouse that calls after the Fallen Guard falls, then lights the shore and plays the ending.
+- Added dynamic coastal weather, choppy water, timed surf, cliff spray, and sea mist.
+- Updated the scout and the Fallen Guard, including a shoulder roll, softer landing, and distinct feedback for hits, blocks, and confirmed evades.
+- Dressed the descent with lantern waymarkers, blended the arena floor into the surrounding rock, and added an arched lighthouse entrance and a staged ignition.
+
 Shore work after `6586822` is recorded in [Documentation/World/TASK_026_Texture_Research.md](Documentation/World/TASK_026_Texture_Research.md) and [Documentation/World/TASK_027_Visual_Overhaul.md](Documentation/World/TASK_027_Visual_Overhaul.md): a CC0 texture library, thinner fog, Dark Rock on steep faces, and ruined-block walls. The walk mesh and the colliders were not replaced for that pass.
 
 ## 2026-12-18
