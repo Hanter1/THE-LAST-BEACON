@@ -135,6 +135,12 @@ namespace TheLastBeacon.Presentation.World
             PulseLight(deltaTime);
         }
 
+        /// <summary>A flame lit in an earlier run: no kindling title on the next rest.</summary>
+        public void MarkKindled()
+        {
+            HasRested = true;
+        }
+
         public void Rest()
         {
             if (!_ready)
