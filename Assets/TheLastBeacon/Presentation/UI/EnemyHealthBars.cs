@@ -28,6 +28,7 @@ namespace TheLastBeacon.Presentation.UI
         {
             public CombatActor Actor;
             public Transform Anchor;
+            public float Height;
             public CanvasGroup Group;
             public RectTransform Root;
             public Image Fill;
@@ -94,7 +95,7 @@ namespace TheLastBeacon.Presentation.UI
             return bars;
         }
 
-        public void Track(CombatActor actor, Transform anchor)
+        public void Track(CombatActor actor, Transform anchor, float headHeight = HeadHeight)
         {
             if (actor == null)
             {
@@ -145,6 +146,7 @@ namespace TheLastBeacon.Presentation.UI
             {
                 Actor = actor,
                 Anchor = anchor,
+                Height = headHeight,
                 Group = group,
                 Root = root,
                 Fill = fill,
@@ -226,7 +228,7 @@ namespace TheLastBeacon.Presentation.UI
             bool onScreen = false;
             if (wanted && _camera != null)
             {
-                Vector3 head = entry.Anchor.position + (Vector3.up * HeadHeight);
+                Vector3 head = entry.Anchor.position + (Vector3.up * entry.Height);
                 Vector3 screen = _camera.WorldToScreenPoint(head);
                 if (screen.z > 0.1f && screen.z < MaxDistance)
                 {
