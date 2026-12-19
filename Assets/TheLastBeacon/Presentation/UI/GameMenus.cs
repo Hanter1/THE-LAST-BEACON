@@ -4,6 +4,7 @@ using TheLastBeacon.Application.Input;
 using TheLastBeacon.Domain.Combat;
 using TheLastBeacon.Presentation.Audio;
 using TheLastBeacon.Presentation.Player;
+using TheLastBeacon.Presentation.World;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -25,6 +26,7 @@ namespace TheLastBeacon.Presentation.UI
         const float RepeatDelay = 0.35f;
         const float RepeatGap = 0.07f;
         const string ChooseHint = "W / S  choose        Enter  confirm";
+        const string BackHint = "W / S  choose        Enter  confirm        Esc  back";
         const string AdjustHint = "W / S  choose        A / D  adjust        Esc  back";
         const int SettingsItems = 9;
         const int BackItem = 8;
@@ -40,6 +42,7 @@ namespace TheLastBeacon.Presentation.UI
         {
             Playing,
             Title,
+            ConfirmNew,
             Leaving,
             Paused,
             Settings,
@@ -52,6 +55,7 @@ namespace TheLastBeacon.Presentation.UI
         ThirdPersonCameraRig _rig;
         ControlHints _hints;
         BonfireMenu _bonfire;
+        SoulKeeper _keeper;
         bool _mixRefreshed;
         CanvasGroup _group;
         Image _veil;
@@ -82,7 +86,7 @@ namespace TheLastBeacon.Presentation.UI
 
         public bool IsTitleUp
         {
-            get { return _mode == Mode.Title || _mode == Mode.Leaving; }
+            get { return _mode == Mode.Title || _mode == Mode.ConfirmNew || _mode == Mode.Leaving; }
         }
 
         public static GameMenus Create(
@@ -168,6 +172,19 @@ namespace TheLastBeacon.Presentation.UI
             _bonfire = bonfire;
         }
 
+        /// <summary>
+        /// With a keeper the title offers Continue and New game when a save exists, and the
+        /// keeper starts writing once the player chooses.
+        /// </summary>
+        public void BindSave(SoulKeeper keeper)
+        {
+            _keeper = keeper;
+            if (_mode == Mode.Title)
+            {
+                ShowTitleItems(0);
+            }
+        }
+
         void Update()
         {
             if (!_mixRefreshed)
@@ -197,16 +214,49 @@ namespace TheLastBeacon.Presentation.UI
                     Navigate();
                     if (_input.ConfirmPressed)
                     {
-                        Play(_confirmClip, 0.7f);
+                        bool saved = OffersContinue();
                         if (_selected == 0)
                         {
-                            _mode = Mode.Leaving;
-                            _leaveAt = Time.unscaledTime;
+                            Play(_confirmClip, 0.7f);
+                            if (saved)
+                            {
+                                _keeper.Continue();
+                            }
+                            else if (_keeper != null)
+                            {
+                                _keeper.StartNew();
+                            }
+
+                            Leave();
+                        }
+                        else if (saved && _selected == 1)
+                        {
+                            Play(_moveClip, 0.6f);
+                            ShowConfirmNew();
                         }
                         else
                         {
+                            Play(_confirmClip, 0.7f);
                             BeginQuit();
                         }
+                    }
+
+                    break;
+                case Mode.ConfirmNew:
+                    Navigate();
+                    if (_input.ConfirmPressed && _selected == 0)
+                    {
+                        Play(_confirmClip, 0.7f);
+                        _keeper.StartNew();
+                        Leave();
+                    }
+                    else if (_input.PausePressed || _input.ConfirmPressed)
+                    {
+                        Play(_moveClip, 0.6f);
+                        _mode = Mode.Title;
+                        _subtitle.text = "The Forgotten Shore";
+                        _hint.text = ChooseHint;
+                        ShowTitleItems(1);
                     }
 
                     break;
@@ -307,8 +357,41 @@ namespace TheLastBeacon.Presentation.UI
             _subtitle.text = "The Forgotten Shore";
             _subtitle.color = new Color(0.8f, 0.72f, 0.6f, 0.75f);
             _hint.text = ChooseHint;
-            SetItems("Begin", "Quit");
+            ShowTitleItems(0);
             _group.alpha = 1f;
+        }
+
+        bool OffersContinue()
+        {
+            return _keeper != null && SoulKeeper.HasSave;
+        }
+
+        void ShowTitleItems(int selected)
+        {
+            _selected = selected;
+            if (OffersContinue())
+            {
+                SetItems("Continue", "New game", "Quit");
+            }
+            else
+            {
+                SetItems("Begin", "Quit");
+            }
+        }
+
+        void ShowConfirmNew()
+        {
+            _mode = Mode.ConfirmNew;
+            _selected = 1;
+            _subtitle.text = "The souls you carry will be lost";
+            _hint.text = BackHint;
+            SetItems("Start anew", "Back");
+        }
+
+        void Leave()
+        {
+            _mode = Mode.Leaving;
+            _leaveAt = Time.unscaledTime;
         }
 
         void Pause()
