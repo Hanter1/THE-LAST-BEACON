@@ -38,6 +38,8 @@ namespace TheLastBeacon.EditorTools
 
         const string EnemyControllerPath = ArtRoot + "BeaconEnemyAnimator.controller";
 
+        const string PlayerMotionRoot = "Assets/TheLastBeacon/Art/Quaternius/PlayerMotion/";
+
         static bool _building;
 
         void OnPreprocessModel()
@@ -196,12 +198,48 @@ namespace TheLastBeacon.EditorTools
                 }
 
                 BuildController(PlayerControllerPath, player, CombatTuning.CreateDefault(), clips, force);
+                ApplyPlayerMotion();
                 BuildController(EnemyControllerPath, enemy, CombatTuning.CreateEnemy(), clips, force);
                 AssetDatabase.SaveAssets();
             }
             finally
             {
                 _building = false;
+            }
+        }
+
+        static void ApplyPlayerMotion()
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(PlayerControllerPath);
+            if (controller == null)
+            {
+                return;
+            }
+
+            foreach (ChildAnimatorState child in controller.layers[0].stateMachine.states)
+            {
+                string clipName;
+                switch (child.state.name)
+                {
+                    case "DodgeForward":
+                        clipName = "ShoulderRoll";
+                        break;
+                    case "Landing":
+                        clipName = "SoftLanding";
+                        break;
+                    default:
+                        continue;
+                }
+
+                // The shoulder roll is authored to the same length as Roll, so the
+                // existing action-derived playback rate continues to apply.
+                var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(PlayerMotionRoot + clipName + ".anim");
+                if (clip != null && child.state.motion != clip)
+                {
+                    child.state.motion = clip;
+                    EditorUtility.SetDirty(child.state);
+                    EditorUtility.SetDirty(controller);
+                }
             }
         }
 

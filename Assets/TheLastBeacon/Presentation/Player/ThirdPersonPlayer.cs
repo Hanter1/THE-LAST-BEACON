@@ -463,7 +463,7 @@ namespace TheLastBeacon.Presentation.Player
 
             if (_feedback != null)
             {
-                _feedback.Tick(_combat.DodgeBurst);
+                _feedback.Tick();
             }
 
             Color tint = BodyTint();

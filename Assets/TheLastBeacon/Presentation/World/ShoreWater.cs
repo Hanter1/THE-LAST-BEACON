@@ -11,6 +11,17 @@ namespace TheLastBeacon.Presentation.World
     {
         Camera _camera;
 
+        void OnEnable()
+        {
+            // Keep displaced crests visible when the flat mesh is below the frustum.
+            if (TryGetComponent<MeshRenderer>(out var water))
+            {
+                Bounds bounds = water.localBounds;
+                bounds.extents = new Vector3(bounds.extents.x, 1.5f, bounds.extents.z);
+                water.localBounds = bounds;
+            }
+        }
+
         void LateUpdate()
         {
             Camera camera = Camera.main;

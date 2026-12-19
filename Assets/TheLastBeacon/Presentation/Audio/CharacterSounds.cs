@@ -257,6 +257,11 @@ namespace TheLastBeacon.Presentation.Audio
             }
         }
 
+        public void PlayNearMiss()
+        {
+            Play("Swing", 0.64f, 1.15f, 1.28f);
+        }
+
         void HearHits()
         {
             if (_actor.ReceivedHitCount != _seenHits)

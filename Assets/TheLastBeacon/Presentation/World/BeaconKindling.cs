@@ -23,6 +23,8 @@ namespace TheLastBeacon.Presentation.World
         const float CallBreathSeconds = 4f;
         const float CallLightPeak = 4.5f;
         const float CallVolume = 0.6f;
+        const float SmoulderLevel = 0.15f;
+        const float SmoulderFlicker = 0.3f;
         static readonly Color CallColor = new Color(1f, 0.58f, 0.22f);
         const string ColdLine = "The beacon lies cold";
         const string KindleLine = "E  Kindle the beacon";
@@ -46,7 +48,10 @@ namespace TheLastBeacon.Presentation.World
         float _kindleAt = -1f;
         Light _callLight;
         ParticleSystem _callSparks;
+        ParticleSystem _lanternEmbers;
+        bool _flashReleased;
         AudioSource _callHum;
+        float _smoulder;
 
         /// <summary>Raised when the player kindles the beacon, not when a save lights it.</summary>
         public event Action Kindled;
@@ -60,6 +65,12 @@ namespace TheLastBeacon.Presentation.World
 
         /// <summary>0 while the door is silent, 1 while it fully calls the player.</summary>
         public float Call { get; private set; }
+
+        /// <summary>How brightly the cold lantern flickers while it waits; 0 once lit.</summary>
+        public float Smouldering
+        {
+            get { return _smoulder; }
+        }
 
         public string Prompt
         {
@@ -96,6 +107,18 @@ namespace TheLastBeacon.Presentation.World
             beacon._audio.playOnAwake = false;
             beacon._audio.spatialBlend = 0f;
             beacon.BuildCall();
+            Material sparkMaterial = Resources.Load<Material>("HitFX/HitSpark");
+            if (beacon._light != null && sparkMaterial != null)
+            {
+                beacon._lanternEmbers = Sparks(beacon._light.transform, sparkMaterial);
+                beacon._lanternEmbers.name = "LanternIgnitionEmbers";
+                var main = beacon._lanternEmbers.main;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(2.8f, 5.4f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.22f);
+                var shape = beacon._lanternEmbers.shape;
+                shape.angle = 34f;
+                shape.radius = 0.72f;
+            }
             beacon.Apply(0f);
             return beacon;
         }
@@ -142,6 +165,10 @@ namespace TheLastBeacon.Presentation.World
 
             _prompt.SetMessage(IsNear && !IsLit ? (fallen ? KindleLine : ColdLine) : string.Empty);
             UpdateCall(fallen && !IsLit);
+            if (!IsLit)
+            {
+                Smoulder(Call * (SmoulderLevel + (SmoulderFlicker * Mathf.PerlinNoise(Time.time * 2.3f, 0.37f))));
+            }
             if (_kindleAt >= 0f)
             {
                 float t = (Time.time - _kindleAt) / KindleSeconds;
@@ -152,8 +179,15 @@ namespace TheLastBeacon.Presentation.World
                 }
                 else
                 {
-                    float flicker = t < 0.4f ? 0.75f + (0.25f * Mathf.Sin(Time.time * 37f)) : 1f;
-                    Apply(Mathf.SmoothStep(0f, 1f, t) * flicker);
+                    float warmup = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.63f, t));
+                    float flash = Mathf.Exp(-Mathf.Pow((t - 0.60f) / 0.092f, 2f));
+                    if (!_flashReleased && t >= 0.54f)
+                    {
+                        _flashReleased = true;
+                        if (_lanternEmbers != null)
+                            _lanternEmbers.Emit(96);
+                    }
+                    Apply(warmup, flash);
                 }
             }
         }
@@ -301,13 +335,32 @@ namespace TheLastBeacon.Presentation.World
             _lightIntensity = _light != null ? _light.intensity : 0f;
         }
 
-        void Apply(float glow)
+        // Emission only: the lantern light on top of the door light overflows the shore
+        // terrain's additional-light budget and blacks out the camp lanterns.
+        void Smoulder(float level)
         {
-            Glow = glow;
+            if (level <= 0.001f && _smoulder <= 0.001f)
+            {
+                return;
+            }
+
+            _smoulder = level;
             for (int i = 0; i < _glowing.Length; i++)
             {
                 _glowing[i].GetPropertyBlock(_block);
-                _block.SetColor(EmissionId, _emission[i] * glow);
+                _block.SetColor(EmissionId, _emission[i] * level);
+                _glowing[i].SetPropertyBlock(_block);
+            }
+        }
+
+        void Apply(float glow, float flash = 0f)
+        {
+            Glow = glow;
+            _smoulder = 0f;
+            for (int i = 0; i < _glowing.Length; i++)
+            {
+                _glowing[i].GetPropertyBlock(_block);
+                _block.SetColor(EmissionId, _emission[i] * (glow + flash * 1.5f));
                 _glowing[i].SetPropertyBlock(_block);
             }
 
@@ -315,7 +368,8 @@ namespace TheLastBeacon.Presentation.World
             {
                 _beams[i].enabled = glow > 0.001f;
                 _beams[i].GetPropertyBlock(_block);
-                _block.SetFloat(IntensityId, _beamIntensity[i] * glow);
+                float beam = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.38f, 1f, glow));
+                _block.SetFloat(IntensityId, _beamIntensity[i] * (beam + flash * 0.85f));
                 _beams[i].SetPropertyBlock(_block);
             }
 

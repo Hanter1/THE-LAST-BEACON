@@ -430,7 +430,13 @@ namespace TheLastBeacon.Presentation.Composition
                 GameObject lighthouse = GameObject.Find("ForgottenShore/Environment/Lighthouse");
                 if (lighthouse != null)
                 {
+                    GuardReadability.Attach(enemy);
                     beacon = CreateBeacon(root.transform, lighthouse.transform, blockout.EnemySpawn.position, player, session.PlayerInput, screens, enemy);
+                    var atmosphere = lighthouse.transform.root.GetComponentInChildren<ShoreAtmosphere>();
+                    if (atmosphere != null)
+                    {
+                        atmosphere.BindBeacon(beacon);
+                    }
                     ShoreEnding.Create(root.transform, beacon, lighthouse.transform, session.PlayerInput, playerCombat, playerObject.transform);
                 }
 

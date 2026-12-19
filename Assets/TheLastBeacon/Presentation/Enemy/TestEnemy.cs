@@ -217,7 +217,7 @@ namespace TheLastBeacon.Presentation.Enemy
 
             if (_feedback != null)
             {
-                _feedback.Tick(false);
+                _feedback.Tick();
             }
 
             _agent.isStopped = !chase && !returning;

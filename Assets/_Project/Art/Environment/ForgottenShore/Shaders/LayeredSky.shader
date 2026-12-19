@@ -46,6 +46,9 @@ Shader "TheLastBeacon/LayeredSky"
             float4 _GlowColor;
             float _GlowAzimuth;
             float _GlowSpread;
+            float4 _ShoreWeather;
+            float4 _ShoreLightning;
+            float _ShoreCloudDrift;
 
             struct Attributes
             {
@@ -83,6 +86,59 @@ Shader "TheLastBeacon/LayeredSky"
                 return output;
             }
 
+            float CloudHash(float2 p)
+            {
+                return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+            }
+
+            float CloudNoise(float2 p)
+            {
+                float2 cell = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(CloudHash(cell), CloudHash(cell + float2(1, 0)), f.x),
+                    lerp(CloudHash(cell + float2(0, 1)), CloudHash(cell + 1.0), f.x), f.y);
+            }
+
+            float LightningOffset(float height, float seed)
+            {
+                float segment = height * 64.0;
+                float index = floor(segment);
+                return lerp(CloudHash(float2(index, seed)), CloudHash(float2(index + 1.0, seed)), frac(segment)) - 0.5;
+            }
+
+            float3 StormSky(float3 color, float3 n)
+            {
+                float2 p = n.xz / (max(0.0, n.y) + 0.22) * 2.6;
+                p += float2(-0.84, 0.54) * _ShoreCloudDrift;
+                float layer = CloudNoise(p) * 0.56 + CloudNoise(p * 2.6 + 12.4) * 0.29
+                    + CloudNoise(p * 6.3 - 19.0) * 0.15;
+                float cover = smoothstep(0.20, 0.68, layer) * smoothstep(-0.04, 0.16, n.y);
+                float3 dark = lerp(float3(0.09, 0.13, 0.22), float3(0.018, 0.024, 0.046), cover);
+                color = lerp(color, dark, _ShoreWeather.x * lerp(0.53, 0.94, cover));
+                if (_ShoreLightning.z > 0.001)
+                {
+                    float2 aim = _ShoreLightning.xy;
+                    float lateral = dot(n.xz, float2(-aim.y, aim.x));
+                    float forward = saturate(dot(n.xz, aim));
+                    float altitude = n.y;
+                    float seed = _ShoreLightning.w * 5.0;
+                    float zigzag = LightningOffset(altitude, seed) * 0.069;
+                    float width = abs(lateral - zigzag);
+                    float visible = smoothstep(0.0, 0.035, altitude) * (1.0 - smoothstep(0.42, 0.51, altitude));
+                    float core = 1.0 - smoothstep(0.0008, 0.0036, width);
+                    float branchFall = saturate((0.29 - altitude) / 0.19);
+                    float branchPath = LightningOffset(0.29, seed) * 0.069 + 0.092 * branchFall
+                        + LightningOffset(altitude, seed + 7.9) * 0.029 * branchFall;
+                    float branch = (1.0 - smoothstep(0.0006, 0.0026, abs(lateral - branchPath)))
+                        * smoothstep(0.10, 0.18, altitude) * step(altitude, 0.29);
+                    float halo = exp(-width * 12.0) * smoothstep(-0.1, 0.22, altitude);
+                    color += float3(0.60, 0.74, 1.0) * _ShoreLightning.z * pow(forward, 3.0)
+                        * ((core + branch * 0.6) * visible * 5.0 + halo * lerp(0.48, 0.90, cover));
+                }
+                return color;
+            }
+
             float4 Frag(Varyings input) : SV_Target
             {
                 float4 sampleHdr = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, LatLong(input.direction));
@@ -101,6 +157,8 @@ Shader "TheLastBeacon/LayeredSky"
                 band *= smoothstep(-0.12, 0.0, n.y);
                 float glow = band * pow(toward, _GlowSpread);
                 color += _GlowColor.rgb * glow * lerp(0.6, 1.0, saturate(luma * 3.0));
+                if (_ShoreWeather.x > 0.001)
+                    color = StormSky(color, normalize(RotateY(input.direction, _Rotation)));
                 return float4(color, 1);
             }
             ENDHLSL

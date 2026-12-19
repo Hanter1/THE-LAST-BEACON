@@ -152,13 +152,21 @@ Shader "TheLastBeacon/TowerStone"
                 }
                 #endif
 
-                float shade = lerp(0.58, 1.0, block) * lerp(1.0, 0.12, joint);
-                float3 tex = SampleTriplanar(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), input.positionWS, weights).rgb;
-                float grain = lerp(0.72, 1.28, tex.r);
-                float facing = saturate(dot(meshNormal, viewDir) * 0.55 + 0.62);
-                float sky = saturate(meshNormal.y);
-                float3 stone = float3(0.05, 0.049, 0.046) * shade * grain * (facing + sky * 0.45);
-                color.rgb = lerp(color.rgb, stone, inShaft);
+                // Smaller staggered courses carry the detail between the structural bands.
+                float angular = atan2(input.positionOS.z, input.positionOS.x) / TWO_PI;
+                float courseY = input.positionOS.y / 0.48;
+                float row = floor(courseY);
+                float courseX = angular * 28.0 + fmod(row, 2.0) * 0.5;
+                float2 cell = frac(float2(courseX, courseY));
+                float2 edge = min(cell, 1.0 - cell);
+                float mortar = 1.0 - smoothstep(0.013, 0.054, min(edge.x, edge.y));
+                float variation = frac(sin(dot(float2(floor(courseX), row), float2(73.1, 19.6))) * 41717.4);
+                float runoff = sin(angular * TWO_PI * 23.0 + sin(angular * TWO_PI * 53.0) * 2.0);
+                runoff = smoothstep(0.63, 0.98, runoff) * lerp(0.27, 0.58, grime);
+                float3 stone = (color + albedo * 0.18) * lerp(0.78, 1.14, variation);
+                stone = lerp(stone, stone * float3(0.77, 0.80, 0.72), runoff);
+                stone *= lerp(1.0, 0.48, mortar) * lerp(1.0, 0.64, joint);
+                color = lerp(color, stone, inShaft);
                 color = MixFog(color, input.fog);
                 return float4(color, 1);
             }

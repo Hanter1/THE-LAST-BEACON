@@ -185,9 +185,12 @@ namespace TheLastBeacon.EditorTools
             RebuildVisualGround(ground);
             HideCoarseSkin();
             DressLighthouse(cracked);
+            ForgottenShoreBeaconApproach.Dress();
             int horizon = DressHorizon();
             ForgottenShoreCamp.Dress();
             ForgottenShoreRocks.Dress();
+            ForgottenShoreTrail.Dress();
+            HideRenderer("ArenaRing");
 
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
@@ -597,7 +600,8 @@ namespace TheLastBeacon.EditorTools
 
         static Mesh BuildWaterMesh()
         {
-            const int cells = 64;
+            // Three samples per old cell for the shorter cross-swell, still within UInt16.
+            const int cells = 192;
             const float half = 170f;
             const float level = -1.15f;
             int side = cells + 1;

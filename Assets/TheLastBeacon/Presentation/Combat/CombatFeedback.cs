@@ -6,21 +6,19 @@ namespace TheLastBeacon.Presentation.Combat
 {
     /// <summary>
     /// Particle bursts and a floating number when a hit lands: sparks off armour, drops
-    /// and dust off flesh, a bright spray on a block. A dodge leaves a faint ghost.
+    /// and dust off flesh, a bright spray on a block and a low wake on a confirmed evade.
     /// The sounds come from CharacterSounds. Without the HitFX materials a plain flash stands in.
     /// </summary>
     public sealed class CombatFeedback : MonoBehaviour
     {
         const float FlashSeconds = 0.12f;
         const float NumberSeconds = 0.55f;
-        const float GhostSeconds = 0.16f;
 
         CombatActor _actor;
         bool _armored;
         Transform _opponent;
         HitEffects _effects;
         int _seenHits;
-        bool _sawDodge;
         bool _ready;
 
         public void Initialize(CombatActor actor, bool armored)
@@ -42,19 +40,19 @@ namespace TheLastBeacon.Presentation.Combat
             _opponent = opponent;
         }
 
-        public void Tick(bool dodgeBurst)
+        void OnDestroy()
+        {
+            if (_effects != null)
+                Destroy(_effects.gameObject);
+        }
+
+        public void Tick()
         {
             if (!_ready)
             {
                 throw new InvalidOperationException("Combat feedback is not initialized.");
             }
 
-            if (dodgeBurst && !_sawDodge)
-            {
-                SpawnGhost();
-            }
-
-            _sawDodge = dodgeBurst;
             if (_actor.ReceivedHitCount == _seenHits)
             {
                 return;
@@ -146,6 +144,7 @@ namespace TheLastBeacon.Presentation.Combat
             Renderer renderer = flash.GetComponent<Renderer>();
             renderer.sharedMaterial = material;
             Destroy(flash, FlashSeconds);
+            Destroy(material, FlashSeconds);
         }
 
         void SpawnNumber(float amount)
@@ -168,33 +167,15 @@ namespace TheLastBeacon.Presentation.Combat
             Destroy(number, NumberSeconds);
         }
 
-        void SpawnGhost()
+        public void Evaded(Vector3 attackerPosition)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null)
-            {
+            if (!_ready)
                 return;
-            }
 
-            var ghost = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ghost.name = "DodgeGhost";
-            ghost.transform.position = transform.position + (Vector3.up * 0.9f);
-            ghost.transform.localScale = new Vector3(0.55f, 0.9f, 0.55f);
-            Collider collider = ghost.GetComponent<Collider>();
-            if (collider != null)
-            {
-                Destroy(collider);
-            }
-
-            var material = new Material(shader);
-            var color = new Color(0.55f, 0.8f, 0.9f, 0.35f);
-            if (material.HasProperty("_BaseColor"))
-            {
-                material.SetColor("_BaseColor", color);
-            }
-
-            ghost.GetComponent<Renderer>().sharedMaterial = material;
-            Destroy(ghost, GhostSeconds);
+            Vector3 away = Vector3.ProjectOnPlane(transform.position - attackerPosition, Vector3.up);
+            _effects?.Evade(transform.position + Vector3.up * 0.22f,
+                away.sqrMagnitude > 0.001f ? away.normalized : -transform.forward);
+            GetComponent<Audio.CharacterSounds>()?.PlayNearMiss();
         }
     }
 }

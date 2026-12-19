@@ -100,6 +100,7 @@ Shader "TheLastBeacon/ShoreTriplanar"
                 float4 _MossTint;
                 float4 _WetTint;
             CBUFFER_END
+            float4 _ShoreWeather;
 
             struct Attributes
             {
@@ -265,7 +266,11 @@ Shader "TheLastBeacon/ShoreTriplanar"
                     roughness = lerp(roughness, cliffRough, cliff);
                 }
 
-                float path = smoothstep(0.35, 0.82, saturate(input.path)) * _PathBlend;
+                float pathMask = saturate(input.path);
+                float shoulder = smoothstep(0.10, 0.38, pathMask) * (1.0 - smoothstep(0.60, 0.90, pathMask));
+                float edgeNoise = ValueNoise(input.positionWS.xz * 0.72) * 0.65
+                    + ValueNoise(input.positionWS.xz * 2.1) * 0.35 - 0.5;
+                float path = smoothstep(0.25, 0.79, pathMask + edgeNoise * shoulder * 0.66) * _PathBlend;
                 if (path > 0.001)
                 {
                     float3 pathAlbedo = SampleTriplanar(TEXTURE2D_ARGS(_PathMap, sampler_PathMap), input.positionWS, weights, _PathTileMetres).rgb * _PathColor.rgb;
@@ -280,22 +285,46 @@ Shader "TheLastBeacon/ShoreTriplanar"
                         pathAlbedo *= lerp(1.0, pathTint, _GroundVariation);
                     }
 
-                    albedo = lerp(albedo, pathAlbedo, path);
+                    albedo = lerp(albedo, pathAlbedo * 1.25, path);
                     normalWS = normalize(lerp(normalWS, SamplePathNormal(input.positionWS, meshNormal, weights), path));
                     float pathRough = SampleTriplanar(TEXTURE2D_ARGS(_PathRough, sampler_PathRough), input.positionWS, weights, _PathTileMetres).r;
                     roughness = lerp(roughness, pathRough, path);
                 }
-                float smoothness = saturate(1.0 - roughness);
+                // Water lingers longer on level stone and in the pebbled trail.
+                float wet = _ShoreWeather.y * lerp(0.58, 1.0, max(path, saturate(meshNormal.y)));
+                float patchWet = lerp(0.55, 1.0, ValueNoise(input.positionWS.xz * 0.74));
+                wet *= patchWet;
+                // Break up the floor into intermittent shingle and exposed bedrock.
+                // The blend falls away irregularly toward the walls and the descent.
+                float2 arenaOffset = input.positionWS.xz - float2(30.0, 22.0);
+                float arenaNoise = ValueNoise(input.positionWS.xz * 0.26);
+                float basin = 1.0 - smoothstep(8.0, 17.0, length(arenaOffset) + arenaNoise * 4.0);
+                basin *= _GroundVariation * (1.0 - smoothstep(5.4, 7.2, input.positionWS.y));
+                float arenaFloor = basin * smoothstep(0.62, 0.91, meshNormal.y);
+                if (arenaFloor > 0.001)
+                {
+                    float shingle = smoothstep(0.22, 0.78, arenaNoise) * arenaFloor * (1.0 - path);
+                    float3 gravel = SampleTriplanar(TEXTURE2D_ARGS(_PathMap, sampler_PathMap),
+                        input.positionWS, weights, _PathTileMetres).rgb * float3(0.38, 0.37, 0.34);
+                    albedo = lerp(albedo, gravel, shingle * 0.74);
+                    roughness = lerp(roughness, 0.63, arenaFloor * 0.48);
+                }
+                albedo *= lerp(1.0, lerp(0.56, 0.79, path), wet);
+                float smoothness = saturate(1.0 - lerp(roughness, 0.25, wet));
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light sun = GetMainLight(shadowCoord);
                 float sunNdL = saturate(dot(normalWS, sun.direction));
                 float3 color = albedo * sun.color * sunNdL * sun.shadowAttenuation;
                 color += albedo * SampleSH(normalWS);
+                // A little diffuse sky in the gravel keeps the tread legible in heavy rain.
+                color += albedo * path * _ShoreWeather.x * float3(0.28, 0.30, 0.32);
+                color += albedo * arenaFloor * _ShoreWeather.x * float3(0.18, 0.19, 0.21);
 
                 float3 view = SafeNormalize(GetCameraPositionWS() - input.positionWS);
                 float3 sunHalf = SafeNormalize(sun.direction + view);
-                color += sun.color * pow(saturate(dot(normalWS, sunHalf)), lerp(8.0, 64.0, smoothness)) * smoothness * sun.shadowAttenuation * 0.08;
+                float backgroundGlare = lerp(1.0, 0.47, basin * (1.0 - arenaFloor));
+                color += sun.color * pow(saturate(dot(normalWS, sunHalf)), lerp(8.0, 64.0, smoothness)) * smoothness * sun.shadowAttenuation * (0.08 + wet * 0.20 * backgroundGlare);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint lightCount = GetAdditionalLightsCount();

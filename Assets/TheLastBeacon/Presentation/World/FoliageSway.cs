@@ -24,6 +24,8 @@ namespace TheLastBeacon.Presentation.World
         readonly Dictionary<int, Wobble> _wobbles = new Dictionary<int, Wobble>();
         readonly List<int> _touching = new List<int>();
         readonly List<int> _settled = new List<int>();
+        readonly List<(Transform Stem, Quaternion Rotation)> _windPoses = new List<(Transform, Quaternion)>();
+        static readonly int WeatherId = Shader.PropertyToID("_ShoreWeather");
         ShoreFoliage _foliage;
         Transform[] _bodies;
         Vector3[] _lastPositions;
@@ -75,12 +77,53 @@ namespace TheLastBeacon.Presentation.World
                 return;
             }
 
+            RestoreWindPoses();
             for (int i = 0; i < _bodies.Length; i++)
             {
                 Push(i, deltaTime);
             }
 
             Settle(deltaTime);
+            ApplyWind();
+        }
+
+        void OnDisable()
+        {
+            RestoreWindPoses();
+        }
+
+        void RestoreWindPoses()
+        {
+            foreach (var pose in _windPoses)
+            {
+                if (pose.Stem != null)
+                    pose.Stem.rotation = pose.Rotation;
+            }
+            _windPoses.Clear();
+        }
+
+        void ApplyWind()
+        {
+            Vector4 weather = Shader.GetGlobalVector(WeatherId);
+            Camera camera = Camera.main;
+            if (weather.x <= 0.001f || camera == null)
+                return;
+
+            Vector3 eye = camera.transform.position;
+            Vector3 axis = Vector3.Cross(Vector3.up, ShoreWeather.WindDirection);
+            for (int i = 0; i < _foliage.Count; i++)
+            {
+                Transform stem = _foliage.BodyOf(i);
+                if (stem == null || (stem.position - eye).sqrMagnitude > 1600f)
+                    continue;
+
+                float ripple = 0.6f + 0.4f * Mathf.Sin(Time.time * 4.9f - Vector3.Dot(stem.position, ShoreWeather.WindDirection) * 0.51f);
+                float limit = _foliage.KindOf(i) == FoliageKind.Bush ? 4f : 8f;
+                float tilt = limit * (weather.x * 0.18f + weather.z * ripple);
+                Quaternion rotation = stem.rotation;
+                _windPoses.Add((stem, rotation));
+                stem.rotation = Quaternion.AngleAxis(tilt, axis) * rotation;
+            }
         }
 
         void Push(int index, float deltaTime)

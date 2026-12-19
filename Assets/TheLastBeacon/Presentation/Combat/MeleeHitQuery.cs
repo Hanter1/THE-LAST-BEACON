@@ -104,7 +104,12 @@ namespace TheLastBeacon.Presentation.Combat
                     continue;
                 }
 
-                hurtbox.Actor.ReceiveHit(_attacker.StrikeDamage);
+                bool insideDodge = hurtbox.Actor.DodgeBurst;
+                DamageResult result = hurtbox.Actor.ReceiveHit(_attacker.StrikeDamage);
+                if (insideDodge && result.Ignored && !result.Killed)
+                {
+                    hurtbox.GetComponentInParent<CombatFeedback>()?.Evaded(transform.position);
+                }
             }
         }
     }
