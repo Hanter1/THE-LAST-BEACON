@@ -324,6 +324,7 @@ namespace TheLastBeacon.Presentation.Composition
                 enemyFacing);
             encounters.Register(new EnemyEncounterLink(enemy));
             var minions = new List<CombatActor>();
+            var minionBodies = new List<Transform>();
             if (authoredLevel && minionCombats != null && minionBrains != null)
             {
                 List<Pose> spots = MinionSpots(
@@ -349,6 +350,7 @@ namespace TheLastBeacon.Presentation.Composition
                     minion.name = "ShoreWretch_" + (i + 1);
                     encounters.Register(new EnemyEncounterLink(minion));
                     minions.Add(minionCombats[i]);
+                    minionBodies.Add(minion.transform);
                 }
             }
 
@@ -375,6 +377,15 @@ namespace TheLastBeacon.Presentation.Composition
             LowHealthMood.Create(root.transform, playerCombat);
             BossHealthBar.Create(root.transform, enemyCombat, enemyBrain, "Fallen Guard");
             LockOnMarker.Create(root.transform, lockOn);
+            if (minions.Count > 0)
+            {
+                EnemyHealthBars bars = EnemyHealthBars.Create(root.transform, lockOn);
+                for (int i = 0; i < minions.Count; i++)
+                {
+                    bars.Track(minions[i], minionBodies[i]);
+                }
+            }
+
             GameMenus menus = GameMenus.Create(root.transform, session.PlayerInput, playerCombat, rig, showTitle);
             menus.BindHints(ControlHints.Create(root.transform, session.PlayerInput, enemyBrain, menus));
             BonfireInteraction interaction = null;
