@@ -56,6 +56,7 @@ namespace TheLastBeacon.Presentation.Player
         BodyRecovery _body;
         EncounterRoster _encounters;
         HealingFlask _flask;
+        readonly SoulPurse _souls = new SoulPurse();
         int _recoveryCount;
 
         public CombatActor Combat
@@ -67,6 +68,11 @@ namespace TheLastBeacon.Presentation.Player
         public HealingFlask Flask
         {
             get { return _flask; }
+        }
+
+        public SoulPurse Souls
+        {
+            get { return _souls; }
         }
 
         public int RecoveryCount
