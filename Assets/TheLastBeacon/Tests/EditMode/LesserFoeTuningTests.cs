@@ -6,10 +6,10 @@ namespace TheLastBeacon.EditModeTests
 {
     public sealed class LesserFoeTuningTests
     {
-        const float BruteSlowdown = 1.25f;
+        const float BruteSlowdown = 1f / CombatTuning.BruteTempo;
 
         [Test]
-        public void Brute_StretchesEveryMinionPhaseByAQuarter_SoItsSlowedClipsStillLineUp()
+        public void Brute_StretchesEveryMinionPhaseByItsTempo_SoItsSlowedClipsStillLineUp()
         {
             CombatTuning minion = CombatTuning.CreateMinion();
             CombatTuning brute = CombatTuning.CreateBrute();
