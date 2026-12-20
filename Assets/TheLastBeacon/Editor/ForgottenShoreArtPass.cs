@@ -191,6 +191,7 @@ namespace TheLastBeacon.EditorTools
             ForgottenShoreRocks.Dress();
             ForgottenShoreTrail.Dress();
             HideRenderer("ArenaRing");
+            ForgottenShoreCollision.Apply();
 
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());

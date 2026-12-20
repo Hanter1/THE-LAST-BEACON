@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using TheLastBeacon.Application.Input;
+using TheLastBeacon.Domain.Combat;
+using TheLastBeacon.Domain.World;
 using TheLastBeacon.Presentation.Audio;
 using TheLastBeacon.Presentation.Player;
 using TheLastBeacon.Presentation.UI;
@@ -50,6 +52,8 @@ namespace TheLastBeacon.Presentation.World
         ParticleSystem _callSparks;
         ParticleSystem _lanternEmbers;
         bool _flashReleased;
+        BeaconInterior _interior;
+        ShoreQuestProgress _quest;
         AudioSource _callHum;
         float _smoulder;
 
@@ -59,6 +63,9 @@ namespace TheLastBeacon.Presentation.World
         public bool IsLit { get; private set; }
 
         public bool IsNear { get; private set; }
+        public bool IsInside => _interior != null && _interior.IsInside;
+        internal bool GuardQuestCompleted => _quest != null && _quest.GuardDefeated;
+        internal bool HasLanternOil => _quest != null && _quest.HasLanternOil;
 
         /// <summary>0 while dark, 1 once fully lit.</summary>
         public float Glow { get; private set; }
@@ -102,6 +109,12 @@ namespace TheLastBeacon.Presentation.World
             beacon._prompt = BonfirePromptView.Create(item.transform);
             beacon._block = new MaterialPropertyBlock();
             beacon.Gather(lighthouse);
+            if (lighthouse.Find("BeaconApproach") != null)
+            {
+                beacon._quest = new ShoreQuestProgress();
+                Vector3 facing = Vector3.ProjectOnPlane(door - lighthouse.position, Vector3.up);
+                beacon._interior = BeaconInterior.Create(item.transform, player, input, beacon._quest, lighthouse, door, facing);
+            }
             beacon._audio = item.AddComponent<AudioSource>();
             beacon._audio.clip = Resources.Load<AudioClip>("WorldAudio/BeaconKindle");
             beacon._audio.playOnAwake = false;
@@ -154,16 +167,46 @@ namespace TheLastBeacon.Presentation.World
             Apply(1f);
         }
 
+        internal void RestoreQuest(bool guardDefeated, bool hasOil, bool beaconLit)
+        {
+            _quest?.Restore(guardDefeated, hasOil, beaconLit);
+        }
+
         void Update()
         {
             IsNear = WithinRange();
             bool fallen = _guardFallen();
-            if (IsNear && !IsLit && fallen && _input.InteractPressed && !_player.Combat.IsDead)
+            if (_quest != null)
             {
-                Kindle();
+                _quest.ObserveGuard(fallen);
+                fallen = _quest.GuardDefeated;
             }
-
-            _prompt.SetMessage(IsNear && !IsLit ? (fallen ? KindleLine : ColdLine) : string.Empty);
+            bool interact = !_input.Suspended && _input.InteractPressed && !_player.Combat.IsDead
+                && !_player.RecoveryInProgress && _player.Combat.Phase == CombatPhase.Idle;
+            if (_interior != null)
+            {
+                string prompt = string.Empty;
+                if (IsInside)
+                {
+                    prompt = _interior.InteractInside(IsLit, interact, out bool kindle);
+                    if (kindle)
+                        Kindle();
+                }
+                else if (IsNear)
+                {
+                    prompt = fallen || IsLit ? "E  Enter the lighthouse" : "Locked while the Fallen Guard holds the shore";
+                    if ((fallen || IsLit) && interact)
+                        _interior.Enter();
+                }
+                _interior.UpdateJournal(fallen, IsLit);
+                _prompt.SetMessage(_input.Suspended ? string.Empty : prompt);
+            }
+            else
+            {
+                if (IsNear && !IsLit && fallen && interact)
+                    Kindle();
+                _prompt.SetMessage(IsNear && !IsLit ? (fallen ? KindleLine : ColdLine) : string.Empty);
+            }
             UpdateCall(fallen && !IsLit);
             if (!IsLit)
             {

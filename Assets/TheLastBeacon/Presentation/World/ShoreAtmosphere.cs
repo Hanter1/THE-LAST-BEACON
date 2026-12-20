@@ -47,7 +47,7 @@ namespace TheLastBeacon.Presentation.World
             if (_weather == null)
                 return;
 
-            _weather.Tick(Time.deltaTime, Camera.main);
+            _weather.Tick(Time.deltaTime, _beacon != null && _beacon.IsInside ? null : Camera.main);
             // Let the lantern catch first. Its initial flicker must not flash the landscape.
             // A restored beacon already has full glow on its first frame.
             float daylight = _beacon != null && _beacon.IsLit

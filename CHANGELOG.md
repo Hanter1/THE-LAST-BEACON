@@ -4,6 +4,9 @@ Dates and subjects are the Git history from `82a236d` through `6586822`. The ini
 
 ## Unreleased
 
+- Matched the shore collision mesh to the visible ground, added collision to seven major outcrops, and extended the fall recovery volume over the sea.
+- Added an enterable lighthouse service room and two linked objectives. The guard milestone and collected lantern oil survive reloading.
+
 - Finished the Forgotten Shore encounter loop with a lighthouse that calls after the Fallen Guard falls, then lights the shore and plays the ending.
 - Added dynamic coastal weather, choppy water, timed surf, cliff spray, and sea mist.
 - Updated the scout and the Fallen Guard, including a shoulder roll, softer landing, and distinct feedback for hits, blocks, and confirmed evades.

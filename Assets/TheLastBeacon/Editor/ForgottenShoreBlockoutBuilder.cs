@@ -960,7 +960,7 @@ namespace TheLastBeacon.EditorTools
             zoneObject.transform.position = new Vector3(14f, -99.5f, 27f);
             BoxCollider box = zoneObject.AddComponent<BoxCollider>();
             box.isTrigger = true;
-            box.size = new Vector3(120f, 201f, 150f);
+            box.size = new Vector3(360f, 201f, 360f);
             FallZone zone = zoneObject.AddComponent<FallZone>();
             zone.Bind(playerSpawn);
         }

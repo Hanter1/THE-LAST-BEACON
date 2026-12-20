@@ -342,6 +342,12 @@ namespace TheLastBeacon.Presentation.Player
         {
             _combat.RestoreVitals();
             _flask.Refill();
+            MoveThroughDoor(position, yawDegrees);
+            _recoveryCount++;
+        }
+
+        internal void MoveThroughDoor(Vector3 position, float yawDegrees)
+        {
             if (_lock != null)
             {
                 _lock.Clear();
@@ -356,7 +362,6 @@ namespace TheLastBeacon.Presentation.Player
             transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
             _controller.enabled = true;
             _camera.SetYaw(yawDegrees);
-            _recoveryCount++;
         }
 
         void Update()

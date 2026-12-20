@@ -14,7 +14,7 @@ You are a lone scout on Forgotten Shore. Leave the firelight behind, follow the 
 
 - **Read the blade.** Watch the guard draw back, then choose a quick cut, a heavy strike, a block, or a shoulder roll. Warm impact sparks, a cold fan on a block, and a low wake on a close evade each have a distinct silhouette.
 - **Follow the light through the storm.** Lanterns mark a winding trail down to the cliffs. Rain darkens the stone, gusts bend the grass, and incoming waves break into spray along the shore.
-- **Rest, recover, and return.** Bonfires refill your reserves and set your checkpoint. Resting brings the enemy back. Defeat the Fallen Guard and the tower door calls you toward the finale.
+- **Rest, recover, and return.** Bonfires refill your reserves and set your checkpoint. Defeat the Fallen Guard to unlock the lighthouse. Inside, find the lantern oil and open the fuel valve to light the coast.
 
 ## Screenshots
 

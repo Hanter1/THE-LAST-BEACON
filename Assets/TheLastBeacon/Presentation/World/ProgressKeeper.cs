@@ -22,6 +22,7 @@ namespace TheLastBeacon.Presentation.World
         const string EnduranceKey = "TheLastBeacon.Save.Endurance";
         const string GuardKey = "TheLastBeacon.Save.GuardFallen";
         const string BeaconKey = "TheLastBeacon.Save.BeaconLit";
+        const string OilKey = "TheLastBeacon.Save.LanternOil";
         const string StainKey = "TheLastBeacon.Save.Stain";
         const string StainXKey = "TheLastBeacon.Save.StainX";
         const string StainYKey = "TheLastBeacon.Save.StainY";
@@ -37,6 +38,7 @@ namespace TheLastBeacon.Presentation.World
         bool _writtenGuard;
         BeaconKindling _beacon;
         bool _writtenBeacon;
+        bool _writtenOil;
         int _writtenSouls = -1;
         int _writtenFlask = -1;
         int _writtenBonfire = -1;
@@ -153,13 +155,16 @@ namespace TheLastBeacon.Presentation.World
             _player.Level.RestoreVigor(SavedVigor, _player.Combat);
             _player.Level.RestoreEndurance(SavedEndurance, _player.Combat);
 
-            if (SavedGuardFallen)
+            bool lit = SavedBeaconLit;
+            bool guardFallen = SavedGuardFallen || lit;
+            if (guardFallen)
             {
                 _guardGone = true;
                 _guard.gameObject.SetActive(false);
             }
 
-            if (SavedBeaconLit && _beacon != null)
+            _beacon?.RestoreQuest(guardFallen, PlayerPrefs.GetInt(OilKey, 0) == 1, lit);
+            if (lit && _beacon != null)
             {
                 _beacon.LightAtOnce();
             }
@@ -203,6 +208,7 @@ namespace TheLastBeacon.Presentation.World
             PlayerPrefs.DeleteKey(EnduranceKey);
             PlayerPrefs.DeleteKey(GuardKey);
             PlayerPrefs.DeleteKey(BeaconKey);
+            PlayerPrefs.DeleteKey(OilKey);
             PlayerPrefs.DeleteKey(StainKey);
             PlayerPrefs.DeleteKey(StainXKey);
             PlayerPrefs.DeleteKey(StainYKey);
@@ -226,6 +232,7 @@ namespace TheLastBeacon.Presentation.World
                     || _player.Level.Endurance != _writtenEndurance
                     || GuardFallen() != _writtenGuard
                     || BeaconLit() != _writtenBeacon
+                    || HasOil() != _writtenOil
                     || Stain() != _writtenStain
                     || _player.Souls.StainsLeft != _writtenStainsLeft))
             {
@@ -243,12 +250,17 @@ namespace TheLastBeacon.Presentation.World
 
         bool GuardFallen()
         {
-            return _guardGone || _guard.IsDefeated;
+            return _guardGone || _guard.IsDefeated || (_beacon != null && _beacon.GuardQuestCompleted);
         }
 
         bool BeaconLit()
         {
             return _beacon != null && _beacon.IsLit;
+        }
+
+        bool HasOil()
+        {
+            return _beacon != null && _beacon.HasLanternOil;
         }
 
         int Stain()
@@ -265,6 +277,7 @@ namespace TheLastBeacon.Presentation.World
             _writtenEndurance = _player.Level.Endurance;
             _writtenGuard = GuardFallen();
             _writtenBeacon = BeaconLit();
+            _writtenOil = HasOil();
             _writtenStain = Stain();
             _writtenStainsLeft = _player.Souls.StainsLeft;
             PlayerPrefs.SetInt(SoulsKey, _writtenSouls);
@@ -274,6 +287,7 @@ namespace TheLastBeacon.Presentation.World
             PlayerPrefs.SetInt(EnduranceKey, _writtenEndurance);
             PlayerPrefs.SetInt(GuardKey, _writtenGuard ? 1 : 0);
             PlayerPrefs.SetInt(BeaconKey, _writtenBeacon ? 1 : 0);
+            PlayerPrefs.SetInt(OilKey, _writtenOil ? 1 : 0);
             if (_writtenStain > 0)
             {
                 Vector3 point = _harvest.DeathPoint;
